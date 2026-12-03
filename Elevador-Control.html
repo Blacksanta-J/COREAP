@@ -89,7 +89,7 @@
 <main class="portal-tool-main">
 <div class="page-intro" style="margin-bottom:20px;background:var(--portal-surface);border:1px solid var(--portal-border);border-radius:10px;padding:18px 20px;box-shadow:var(--portal-shadow);">
     <h1 style="font-size:26px;margin:0 0 6px;color:var(--portal-heading);font-family:'Archivo','Open Sans',system-ui,sans-serif;">Eleves de Concursos</h1>
-    <p style="margin:0;color:var(--portal-muted);font-size:14px;line-height:1.6;">Procesadores de archivos para control, xNOTA, traslado, CONTROLv2, acumulación, Secundaria Aprende e ingreso.</p>
+    <p style="margin:0;color:var(--portal-muted);font-size:14px;line-height:1.6;">Procesadores de archivos para control, xNOTA, traslado, CONTROLv2, acumulación, IDPOF Traslado, Secundaria Aprende e ingreso.</p>
 </div>
 
 <div class="portal-tool-panel container">
@@ -137,6 +137,12 @@
         <input type="file" id="fileAcumResultadoTraslado" accept=".csv, .xls, .xlsx" />
         <label class="label-text" for="fileAcumControlv2">Resultado de ControlV2</label>
         <input type="file" id="fileAcumControlv2" accept=".csv, .xls, .xlsx" />
+    </div>
+    <div id="fileInputIdpofTrasladoWrap" style="display:none">
+        <label class="label-text" for="fileIdpofControlv2">Resultado de Control V2</label>
+        <input type="file" id="fileIdpofControlv2" accept=".csv, .xls, .xlsx" />
+        <label class="label-text" for="fileIdpofPof">POF del área</label>
+        <input type="file" id="fileIdpofPof" accept=".csv, .xls, .xlsx" />
     </div>
 
     <button class="btn-primary" id="btnProcesar" onclick="iniciarProceso()">Procesar y Descargar</button>
@@ -322,6 +328,23 @@
             ]
         },
         {
+            id: 'idpof-traslado',
+            label: 'IDPOF Traslado',
+            suffix: 'IDPOF_TRASLADO',
+            enabled: true,
+            descripcion: 'Completá el Id. POF de las vacantes del resultado de CONTROLv2 cruzando la POF del área por documento, cargo, escuela y turno.',
+            pending: false,
+            reglas: [
+                '<strong>Archivo 1 — Resultado de Control V2:</strong> vacantes generadas por el traslado. Se conserva cada fila, sin duplicar.',
+                '<strong>Archivo 2 — POF del área:</strong> de acá salen los Id. POF.',
+                '<strong>Cruce:</strong> DNI = Documento, CODIGO DE CARGO = CODIGO DE CARGO, ESTABLECIMIENTO ID = CODIGO DE ESCUELA y TURNO = TURNO.',
+                '<strong>Turno:</strong> se equiparan letras y palabras (M y Mañana, T y Tarde, C, D o Doble y Completo, N y Noche).',
+                '<strong>Varios Id. POF:</strong> si la misma clave aparece más de una vez, todos los Id. POF distintos van en la misma celda, separados por <strong>|</strong>. No se duplica la fila de la vacante.',
+                '<strong>Sin coincidencia:</strong> la fila se mantiene y el Id. POF queda vacío.',
+                '<strong>Salida:</strong> Excel con las columnas del resultado de Control V2, la columna <em>Id. POF</em> completa, y una hoja Informe.'
+            ]
+        },
+        {
             id: 'secundaria-aprende',
             label: 'Secundaria Aprende',
             suffix: 'SECUNDARIA_APRENDE',
@@ -447,17 +470,20 @@
         var modeWrap = document.getElementById('controlv2ModeWrap');
         var finalWrap = document.getElementById('fileInputControlv2FinalWrap');
         var acumWrap = document.getElementById('fileInputAcumulacionWrap');
+        var idpofWrap = document.getElementById('fileInputIdpofTrasladoWrap');
         var baseLabel = document.getElementById('fileInputBaseLabel');
         var esXnota = proc.id === 'xnota';
         var esControlv2 = proc.id === 'controlv2';
         var esAcumulacion = proc.id === 'acumulacion';
+        var esIdpofTraslado = proc.id === 'idpof-traslado';
         var modoFinal = esControlv2 && getControlv2Mode() === 'final';
         if (modeWrap) modeWrap.style.display = esControlv2 ? 'block' : 'none';
         if (xnotaWrap) xnotaWrap.style.display = esXnota ? 'block' : 'none';
         if (finalWrap) finalWrap.style.display = modoFinal ? 'block' : 'none';
         if (acumWrap) acumWrap.style.display = esAcumulacion ? 'block' : 'none';
+        if (idpofWrap) idpofWrap.style.display = esIdpofTraslado ? 'block' : 'none';
         if (baseWrap) {
-            baseWrap.style.display = (esXnota || modoFinal || esAcumulacion) ? 'none' : 'block';
+            baseWrap.style.display = (esXnota || modoFinal || esAcumulacion || esIdpofTraslado) ? 'none' : 'block';
         }
         if (baseLabel) {
             if (proc.id === 'traslado') baseLabel.textContent = 'Archivo con hoja Confirmadas';
@@ -2687,6 +2713,269 @@
         }
     }
 
+    var COL_DNI_IDPOF = ['DNI', 'Documento', 'DOCUMENTO', 'NDOC', 'N DOC', 'DOC', 'DOCUMENTO DESIGNADO'];
+    var COL_CARGO_IDPOF = [
+        'CODIGO DE CARGO', 'CODIGO CARGO', 'CÓDIGO DE CARGO', 'CÓDIGO CARGO',
+        'COD CARGO', 'COD. CARGO', 'Código de Cargo', 'Codigo de Cargo', 'Código Cargo', 'Codigo Cargo'
+    ];
+    var COL_ESTAB_IDPOF = [
+        'ESTABLECIMIENTO ID', 'ESTABLECIMIENTO_ID', 'ID ESTABLECIMIENTO', 'Id Establecimiento'
+    ];
+    var COL_ESCUELA_IDPOF = [
+        'CODIGO DE ESCUELA', 'CODIGO ESCUELA', 'CÓDIGO DE ESCUELA', 'CÓDIGO ESCUELA',
+        'COD ESCUELA', 'COD. ESCUELA', 'Código de Escuela', 'Codigo de Escuela'
+    ];
+    var COL_TURNO_IDPOF = ['TURNO', 'Turno', 'TURNO 1', 'Form Escuela Turno'];
+    var COL_IDPOF_BUSQUEDA = COL_IDPOF_XNOTA.concat([
+        'ID DE POF', 'NRO POF', 'NRO. POF', 'NUMERO POF', 'NÚMERO POF', 'Numero POF'
+    ]);
+
+    function claveDocumentoIdpof(val) {
+        if (val == null || val === '') return '';
+        if (typeof val === 'number' && isFinite(val)) {
+            if (val === 0) return '';
+            if (Math.abs(val - Math.round(val)) < 1e-6) val = Math.round(val);
+        }
+        var d = String(val).replace(/\D/g, '');
+        if (!d || /^0+$/.test(d)) return '';
+        return d.replace(/^0+/, '');
+    }
+
+    function claveCodigoIdpof(val) {
+        if (val == null || val === '') return '';
+        if (typeof val === 'number' && isFinite(val)) {
+            if (val === 0) return '';
+            if (Math.abs(val - Math.round(val)) < 1e-6) return String(Math.round(val));
+            return String(val);
+        }
+        var s = String(val).trim();
+        if (!s || s === '.' || s === '-') return '';
+        var compact = s.replace(/\s/g, '').replace(',', '.');
+        if (/^-?\d+(\.0+)?$/.test(compact)) {
+            var n = parseInt(compact, 10);
+            return n === 0 ? '' : String(n);
+        }
+        return normalizar(s);
+    }
+
+    function claveTurnoIdpof(val) {
+        var n = normalizar(val);
+        if (!n) return '';
+        if (mapaTurnos[n]) return normalizar(mapaTurnos[n]);
+        if (n === 'doble' || n === 'tc' || n === 'turno completo') return 'completo';
+        if (n === 'manana') return 'manana';
+        return n;
+    }
+
+    function exigirColumnaMuestra(filas, aliases, etiqueta) {
+        for (var i = 0; i < (filas || []).length && i < 30; i++) {
+            if (encontrarClaveColumna(filas[i], aliases)) return;
+        }
+        throw new Error('No encontré la columna ' + etiqueta + '.');
+    }
+
+    function textoIdPofsEnCelda(ids) {
+        var unicos = [];
+        var vistos = Object.create(null);
+        (ids || []).forEach(function (id) {
+            var crudo = id == null ? '' : String(id).trim();
+            if (!crudo) return;
+            var key = claveIdPofAcumulacion(crudo);
+            if (!key || vistos[key]) return;
+            vistos[key] = true;
+            unicos.push(/^\d+$/.test(crudo) ? crudo.replace(/^0+/, '') || '0' : crudo);
+        });
+        if (!unicos.length) return '';
+        if (unicos.length === 1 && /^\d+$/.test(unicos[0])) return Number(unicos[0]);
+        return unicos.join(' | ');
+    }
+
+    function indexarPofPorClave(filas) {
+        var mapa = Object.create(null);
+        var sinClave = 0;
+        (filas || []).forEach(function (fila) {
+            var doc = claveDocumentoIdpof(obtenerValorColumna(fila, COL_DNI_IDPOF));
+            var cargo = claveCodigoIdpof(obtenerValorColumna(fila, COL_CARGO_IDPOF.concat(['ID CARGO'])));
+            var escuela = claveCodigoIdpof(obtenerValorColumna(fila, COL_ESCUELA_IDPOF.concat(COL_ESTAB_IDPOF)));
+            var turno = claveTurnoIdpof(obtenerValorColumna(fila, COL_TURNO_IDPOF));
+            var idPof = obtenerValorColumna(fila, COL_IDPOF_BUSQUEDA);
+            if (!doc || !cargo || !escuela || !turno || idPof == null || String(idPof).trim() === '') {
+                sinClave += 1;
+                return;
+            }
+            var key = [doc, cargo, escuela, turno].join('|');
+            if (!mapa[key]) mapa[key] = [];
+            mapa[key].push(idPof);
+        });
+        return { mapa: mapa, sinClave: sinClave };
+    }
+
+    function asignarIdPofTraslado(filasControl, indicePof) {
+        var stats = { uno: 0, varios: 0, ninguno: 0, sinClave: 0 };
+        var salida = (filasControl || []).map(function (fila) {
+            var nueva = Object.assign({}, fila);
+            var doc = claveDocumentoIdpof(obtenerValorColumna(fila, COL_DNI_IDPOF));
+            var cargo = claveCodigoIdpof(obtenerValorColumna(fila, COL_CARGO_IDPOF));
+            var escuela = claveCodigoIdpof(obtenerValorColumna(fila, COL_ESTAB_IDPOF.concat(COL_ESCUELA_IDPOF)));
+            var turno = claveTurnoIdpof(obtenerValorColumna(fila, COL_TURNO_IDPOF));
+            var keyCol = encontrarClaveColumna(nueva, COL_IDPOF_BUSQUEDA) || 'Id. POF';
+            if (!doc || !cargo || !escuela || !turno) {
+                stats.sinClave += 1;
+                nueva[keyCol] = '';
+                return nueva;
+            }
+            var ids = indicePof.mapa[[doc, cargo, escuela, turno].join('|')] || [];
+            var celda = textoIdPofsEnCelda(ids);
+            if (celda === '') {
+                stats.ninguno += 1;
+                nueva[keyCol] = '';
+                return nueva;
+            }
+            nueva[keyCol] = celda;
+            if (typeof celda === 'number' || String(celda).indexOf('|') === -1) stats.uno += 1;
+            else stats.varios += 1;
+            return nueva;
+        });
+        return { filas: salida, stats: stats };
+    }
+
+    function columnasIdpofTraslado(filas) {
+        var cols = [];
+        (filas || []).forEach(function (fila) {
+            Object.keys(fila).forEach(function (k) {
+                if (cols.indexOf(k) === -1) cols.push(k);
+            });
+        });
+        if (cols.indexOf('Id. POF') === -1 && !cols.some(function (c) {
+            return COL_IDPOF_BUSQUEDA.some(function (a) { return normalizar(a) === normalizar(c); });
+        })) {
+            cols.push('Id. POF');
+        }
+        return cols;
+    }
+
+    async function procesarIdpofTraslado(proc) {
+        var statusDiv = document.getElementById('status');
+        var fileControl = document.getElementById('fileIdpofControlv2');
+        var filePof = document.getElementById('fileIdpofPof');
+
+        if (!fileControl || !fileControl.files.length) {
+            statusDiv.className = 'error';
+            statusDiv.innerText = 'Por favor, carga el Resultado de Control V2.';
+            return;
+        }
+        if (!filePof || !filePof.files.length) {
+            statusDiv.className = 'error';
+            statusDiv.innerText = 'Por favor, carga la POF del área.';
+            return;
+        }
+
+        statusDiv.className = '';
+        statusDiv.innerText = 'Buscando Id. POF en la POF del área...';
+
+        try {
+            var bufCtrl = await leerArchivoComoArrayBuffer(fileControl.files[0]);
+            var bufPof = await leerArchivoComoArrayBuffer(filePof.files[0]);
+            var wbCtrl = XLSX.read(bufCtrl, { type: 'array' });
+            var wbPof = XLSX.read(bufPof, { type: 'array' });
+            var leidoCtrl = leerFilasWorkbookAcumulacion(wbCtrl, { preferirResultado: true });
+            var leidoPof = leerFilasWorkbookAcumulacion(wbPof, { preferirResultado: false });
+
+            if (!leidoCtrl.filas.length) throw new Error('El Resultado de Control V2 no tiene filas legibles.');
+            if (!leidoPof.filas.length) throw new Error('La POF del área no tiene filas legibles.');
+
+            exigirColumnaMuestra(leidoCtrl.filas, COL_DNI_IDPOF, 'DNI del Resultado de Control V2');
+            exigirColumnaMuestra(leidoCtrl.filas, COL_CARGO_IDPOF, 'CODIGO DE CARGO del Resultado de Control V2');
+            exigirColumnaMuestra(leidoCtrl.filas, COL_ESTAB_IDPOF.concat(COL_ESCUELA_IDPOF), 'ESTABLECIMIENTO ID del Resultado de Control V2');
+            exigirColumnaMuestra(leidoCtrl.filas, COL_TURNO_IDPOF, 'TURNO del Resultado de Control V2');
+            exigirColumnaMuestra(leidoPof.filas, COL_DNI_IDPOF, 'Documento de la POF');
+            exigirColumnaMuestra(leidoPof.filas, COL_CARGO_IDPOF.concat(['ID CARGO']), 'CODIGO DE CARGO de la POF');
+            exigirColumnaMuestra(leidoPof.filas, COL_ESCUELA_IDPOF.concat(COL_ESTAB_IDPOF), 'CODIGO DE ESCUELA de la POF');
+            exigirColumnaMuestra(leidoPof.filas, COL_TURNO_IDPOF, 'TURNO de la POF');
+            exigirColumnaMuestra(leidoPof.filas, COL_IDPOF_BUSQUEDA, 'Id. POF de la POF');
+
+            var indice = indexarPofPorClave(leidoPof.filas);
+            if (!Object.keys(indice.mapa).length) {
+                throw new Error('La POF no tiene filas con Documento, código de cargo, código de escuela, turno e Id. POF.');
+            }
+
+            var aplicado = asignarIdPofTraslado(leidoCtrl.filas, indice);
+            var dataFinal = aplicado.filas;
+            var stats = aplicado.stats;
+            var headers = columnasIdpofTraslado(dataFinal);
+            var area = areaDesdeFilasResultado(dataFinal.map(function (fila) {
+                return { AREA: obtenerValorColumna(fila, ['AREA', 'Area', 'Descripcion Area', 'Descripción Area']) };
+            }));
+            var nombreArchivo = area + '_IDPOF_TRASLADO_' + formatearFechaHoraNombre() + '.xlsx';
+            var resumen = [
+                'Vacantes leídas: ' + leidoCtrl.filas.length + '.',
+                'Con un Id. POF: ' + stats.uno + '.',
+                'Con más de un Id. POF en la misma celda: ' + stats.varios + '.',
+                'Sin coincidencia en la POF: ' + stats.ninguno + '.',
+                'Sin DNI, cargo, escuela o turno: ' + stats.sinClave + '.',
+                'Filas de POF sin clave completa: ' + indice.sinClave + '.'
+            ];
+
+            var wb = XLSX.utils.book_new();
+            var ws = XLSX.utils.json_to_sheet(dataFinal, { header: headers });
+            XLSX.utils.book_append_sheet(wb, ws, 'Resultado');
+            var informe = construirHojaInforme(dataFinal, {
+                procesador: {
+                    id: proc.id,
+                    label: proc.label,
+                    descripcion: proc.descripcion,
+                    reglas: (proc.reglas || []).concat(resumen)
+                },
+                duplicadosEliminados: 0
+            });
+            var wsInforme = XLSX.utils.aoa_to_sheet(informe.aoa);
+            wsInforme['!cols'] = [
+                { wch: 28 }, { wch: 14 }, { wch: 36 }, { wch: 16 },
+                { wch: 36 }, { wch: 16 }, { wch: 36 }, { wch: 18 }
+            ];
+            XLSX.utils.book_append_sheet(wb, wsInforme, 'Informe');
+            XLSX.writeFile(wb, nombreArchivo, { cellStyles: true });
+
+            if (window.PortalAuth && typeof PortalAuth.logProcessRun === 'function') {
+                PortalAuth.logProcessRun({
+                    module: 'eleves_concursos',
+                    moduleLabel: 'Eleves Concursos',
+                    procesador: proc.id,
+                    procesadorLabel: proc.label,
+                    archivoOrigen: (fileControl.files[0].name || '') + ' + ' + (filePof.files[0].name || ''),
+                    archivoSalida: nombreArchivo,
+                    filas: dataFinal.length,
+                    area: area,
+                    detalle: 'Un Id. POF: ' + stats.uno +
+                        ' · Varios: ' + stats.varios +
+                        ' · Sin coincidencia: ' + stats.ninguno +
+                        ' · Sin clave: ' + stats.sinClave,
+                    extras: {
+                        uno: stats.uno,
+                        varios: stats.varios,
+                        ninguno: stats.ninguno,
+                        sinClave: stats.sinClave,
+                        pofSinClave: indice.sinClave,
+                        hojas: ['Resultado', 'Informe']
+                    }
+                });
+            }
+
+            statusDiv.className = '';
+            statusDiv.innerText =
+                '¡IDPOF Traslado listo!\n"' + nombreArchivo + '"\n' +
+                'Vacantes: ' + dataFinal.length +
+                ' · Con un Id. POF: ' + stats.uno +
+                ' · Con varios en la misma celda: ' + stats.varios + '\n' +
+                'Sin coincidencia: ' + stats.ninguno +
+                (stats.sinClave ? (' · Sin DNI, cargo, escuela o turno: ' + stats.sinClave) : '');
+        } catch (error) {
+            console.error(error);
+            statusDiv.className = 'error';
+            statusDiv.innerText = error.message || 'Hubo un error al buscar los Id. POF.';
+        }
+    }
+
     async function iniciarProceso() {
         const proc = getProcesadorActivo();
         const fileInput = document.getElementById('fileInput');
@@ -2709,6 +2998,9 @@
         }
         if (proc.id === 'acumulacion') {
             return procesarAcumulacion(proc);
+        }
+        if (proc.id === 'idpof-traslado') {
+            return procesarIdpofTraslado(proc);
         }
         
         if (!fileInput.files.length) {
