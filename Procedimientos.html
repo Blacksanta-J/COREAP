@@ -75,9 +75,11 @@
             text-transform: uppercase; padding: 2px 6px; border-radius: 99px;
             background: var(--portal-input-bg); color: var(--portal-heading); margin-left: 6px;
         }
-        .config-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-        .config-col { border: 1px solid var(--portal-border); border-radius: 10px; padding: 12px; background: var(--portal-surface); min-width: 0; }
-        .config-col h3 { margin: 0 0 10px; font-size: 14px; color: var(--portal-heading); }
+        .config-panel { max-width: 640px; }
+        .config-where { margin: 0 0 12px; font-size: 14px; color: var(--portal-text); line-height: 1.5; }
+        .step-card { border: 1px solid var(--portal-border); border-radius: 10px; padding: 12px 14px; margin-top: 12px; background: var(--portal-surface); }
+        .step-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .step-card-head h4 { margin: 0; font-size: 14px; color: var(--portal-heading); }
         .pick {
             display: block; width: 100%; text-align: left; margin: 0 0 6px; padding: 8px 10px;
             border-radius: 8px; border: 1px solid var(--portal-border); background: var(--portal-input-bg);
@@ -103,7 +105,6 @@
         .check-step p { margin: 4px 0; font-size: 13px; color: var(--portal-muted); }
         .check-step strong { color: var(--portal-heading); }
         @media (max-width: 900px) {
-            .config-grid { grid-template-columns: 1fr; }
             .cal-day { min-height: 64px; padding: 4px; }
             .chip { font-size: 10px; }
         }
@@ -163,6 +164,7 @@
         cloud: 'local',
         typeId: '',
         subtypeId: '',
+        configLevel: 'tipos',
         editingId: ''
     };
 
@@ -459,40 +461,46 @@
             root.innerHTML = '';
             return;
         }
-        if (!state.typeId || !findType(state.typeId)) state.typeId = (state.catalog.types[0] && state.catalog.types[0].id) || '';
         var type = findType(state.typeId);
-        if (!state.subtypeId || !findSubtype(type, state.subtypeId)) state.subtypeId = (type && type.subtypes[0] && type.subtypes[0].id) || '';
         var sub = findSubtype(type, state.subtypeId);
+        if (state.configLevel === 'pasos' && (!type || !sub)) state.configLevel = type ? 'variantes' : 'tipos';
+        if (state.configLevel === 'variantes' && !type) state.configLevel = 'tipos';
+        var level = state.configLevel || 'tipos';
         var roles = (window.PortalAuth && PortalAuth.ROLE_ORDER) || ['apel', 'concursos', 'listados', 'legales'];
-        var html = '<div class="proc-toolbar"><h2>Paso a paso</h2><button type="button" class="btn-proc" id="saveCatalog">Guardar guía</button></div>';
-        html += '<p class="meta" style="margin-bottom:12px">Los procedimientos que ya están en el calendario no cambian. La guía nueva vale para los que crees después.</p>';
-        html += '<div class="config-grid">';
-        html += '<div class="config-col"><h3>Tipo de tarea</h3>';
-        state.catalog.types.forEach(function (t) {
-            html += '<button type="button" class="pick' + (t.id === state.typeId ? ' active' : '') + '" data-type="' + escapeHtml(t.id) + '">' + escapeHtml(t.name) + '</button>';
-        });
-        html += '<label class="field" for="newType">Nuevo tipo</label><input class="field" id="newType" placeholder="Ej. Concurso, Listado">';
-        html += '<div class="row-actions"><button type="button" class="btn-proc secondary" id="addType">Agregar tipo</button>';
-        if (type) html += '<button type="button" class="btn-proc danger" id="delType">Borrar tipo</button>';
-        html += '</div></div>';
-
-        html += '<div class="config-col"><h3>Variante</h3>';
-        if (type) {
-            (type.subtypes || []).forEach(function (s) {
-                html += '<button type="button" class="pick' + (s.id === state.subtypeId ? ' active' : '') + '" data-subtype="' + escapeHtml(s.id) + '">' + escapeHtml(s.name) + '</button>';
+        var html = '<div class="proc-toolbar"><h2>' + (level === 'pasos' ? 'Pasos' : (level === 'variantes' ? 'Variante' : 'Tipo de tarea')) + '</h2>';
+        html += '<button type="button" class="btn-proc" id="saveCatalog">Guardar guía</button></div>';
+        html += '<div class="config-panel">';
+        if (level !== 'tipos') {
+            html += '<div class="row-actions"><button type="button" class="btn-proc secondary" id="configBack">Volver</button></div>';
+        }
+        if (level === 'tipos') {
+            html += '<p class="config-where">Elegí el tipo de tarea. En el paso siguiente ves solo sus variantes.</p>';
+            state.catalog.types.forEach(function (t) {
+                var n = (t.subtypes || []).length;
+                html += '<button type="button" class="pick" data-type="' + escapeHtml(t.id) + '">' + escapeHtml(t.name) + ' <span class="meta">· ' + n + ' variante' + (n === 1 ? '' : 's') + '</span></button>';
             });
-            html += '<label class="field" for="newSub">Nueva variante</label><input class="field" id="newSub" placeholder="Ej. Traslado, Ingreso">';
+            html += '<label class="field" for="newType">Nuevo tipo</label><input class="field" id="newType" placeholder="Ej. Concurso, Listado">';
+            html += '<div class="row-actions"><button type="button" class="btn-proc secondary" id="addType">Agregar tipo</button></div>';
+        } else if (level === 'variantes') {
+            html += '<p class="config-where">Variantes de <strong>' + escapeHtml(type.name) + '</strong>. Elegí una para cargar sus pasos. Las otras no se muestran cuando entres.</p>';
+            (type.subtypes || []).forEach(function (s) {
+                var n = (s.steps || []).length;
+                html += '<button type="button" class="pick" data-subtype="' + escapeHtml(s.id) + '">' + escapeHtml(s.name) + ' <span class="meta">· ' + n + ' paso' + (n === 1 ? '' : 's') + '</span></button>';
+            });
+            if (!(type.subtypes || []).length) html += '<p class="meta">Este tipo todavía no tiene variantes.</p>';
+            html += '<label class="field" for="newSub">Nueva variante</label><input class="field" id="newSub" placeholder="Ej. Traslado, Acumulación">';
             html += '<div class="row-actions"><button type="button" class="btn-proc secondary" id="addSub">Agregar variante</button>';
-            if (sub) html += '<button type="button" class="btn-proc danger" id="delSub">Borrar variante</button>';
-            html += '</div>';
-        } else html += '<p class="meta">Primero creá un tipo.</p>';
-        html += '</div>';
-
-        html += '<div class="config-col"><h3>Pasos</h3>';
-        if (sub) {
+            html += '<button type="button" class="btn-proc danger" id="delType">Borrar este tipo</button></div>';
+        } else {
+            html += '<p class="config-where">Estás cargando los pasos de <strong>' + escapeHtml(sub.name) + '</strong>, dentro de <strong>' + escapeHtml(type.name) + '</strong>.</p>';
+            html += '<p class="meta">Los procedimientos que ya están en el calendario no cambian.</p>';
             (sub.steps || []).forEach(function (step, index) {
-                html += '<div class="step-editor" data-step="' + escapeHtml(step.id) + '">';
-                html += '<label class="field">Paso ' + (index + 1) + '</label>';
+                html += '<div class="step-card step-editor" data-step="' + escapeHtml(step.id) + '">';
+                html += '<div class="step-card-head"><h4>Paso ' + (index + 1) + '</h4><div class="row-actions" style="margin-top:0">';
+                html += '<button type="button" class="btn-proc secondary" data-move="-1">Subir</button>';
+                html += '<button type="button" class="btn-proc secondary" data-move="1">Bajar</button>';
+                html += '<button type="button" class="btn-proc danger" data-del-step="1">Quitar</button></div></div>';
+                html += '<label class="field">Qué hay que hacer</label>';
                 html += '<input class="field" data-field="title" value="' + escapeHtml(step.title) + '">';
                 html += '<label class="field">Cómo se hace</label>';
                 html += '<textarea class="field" data-field="detail">' + escapeHtml(step.detail || '') + '</textarea>';
@@ -500,15 +508,13 @@
                 roles.forEach(function (role) {
                     html += '<option value="' + escapeHtml(role) + '"' + (step.role === role ? ' selected' : '') + '>' + escapeHtml(roleLabel(role)) + '</option>';
                 });
-                html += '</select><div class="row-actions">';
-                html += '<button type="button" class="btn-proc secondary" data-move="-1">Subir</button>';
-                html += '<button type="button" class="btn-proc secondary" data-move="1">Bajar</button>';
-                html += '<button type="button" class="btn-proc danger" data-del-step="1">Quitar</button>';
-                html += '</div></div>';
+                html += '</select></div>';
             });
-            html += '<div class="row-actions"><button type="button" class="btn-proc secondary" id="addStep">Agregar paso</button></div>';
-        } else html += '<p class="meta">Elegí una variante para cargar los pasos.</p>';
-        html += '</div></div>';
+            if (!(sub.steps || []).length) html += '<p class="meta">Esta variante todavía no tiene pasos.</p>';
+            html += '<div class="row-actions"><button type="button" class="btn-proc secondary" id="addStep">Agregar paso</button>';
+            html += '<button type="button" class="btn-proc danger" id="delSub">Borrar esta variante</button></div>';
+        }
+        html += '</div>';
         root.innerHTML = html;
     }
 
@@ -728,14 +734,30 @@
             showView(t.getAttribute('data-view'));
             return;
         }
-        if (t.getAttribute && t.getAttribute('data-type')) {
-            state.typeId = t.getAttribute('data-type');
-            state.subtypeId = '';
+        if (t.id === 'configBack') {
+            if (state.configLevel === 'pasos') {
+                state.configLevel = 'variantes';
+                state.subtypeId = '';
+            } else {
+                state.configLevel = 'tipos';
+                state.typeId = '';
+                state.subtypeId = '';
+            }
             renderConfig();
             return;
         }
-        if (t.getAttribute && t.getAttribute('data-subtype')) {
-            state.subtypeId = t.getAttribute('data-subtype');
+        var typeBtn = t.closest && t.closest('[data-type]');
+        if (typeBtn) {
+            state.typeId = typeBtn.getAttribute('data-type');
+            state.subtypeId = '';
+            state.configLevel = 'variantes';
+            renderConfig();
+            return;
+        }
+        var subBtn = t.closest && t.closest('[data-subtype]');
+        if (subBtn) {
+            state.subtypeId = subBtn.getAttribute('data-subtype');
+            state.configLevel = 'pasos';
             renderConfig();
             return;
         }
@@ -746,6 +768,7 @@
             state.catalog.types.push(created);
             state.typeId = created.id;
             state.subtypeId = '';
+            state.configLevel = 'variantes';
             renderConfig();
             return;
         }
@@ -753,6 +776,8 @@
             if (!window.confirm('¿Borrar este tipo y sus variantes? Los procedimientos ya creados no se borran.')) return;
             state.catalog.types = state.catalog.types.filter(function (item) { return item.id !== state.typeId; });
             state.typeId = '';
+            state.subtypeId = '';
+            state.configLevel = 'tipos';
             renderConfig();
             return;
         }
@@ -763,6 +788,7 @@
             var subtype = { id: uid('var'), name: subName, steps: [] };
             type.subtypes.push(subtype);
             state.subtypeId = subtype.id;
+            state.configLevel = 'pasos';
             renderConfig();
             return;
         }
@@ -771,6 +797,7 @@
             if (!owner) return;
             owner.subtypes = owner.subtypes.filter(function (item) { return item.id !== state.subtypeId; });
             state.subtypeId = '';
+            state.configLevel = 'variantes';
             renderConfig();
             return;
         }
