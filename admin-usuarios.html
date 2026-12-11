@@ -11,7 +11,7 @@
 <script src="portal-auth-gate.js?v=20260826-fastpages1"></script>
 <script src="portal-theme.js"></script>
 <script src="portal-header.js?v=20260825-sess2"></script>
-<script src="portal-sidebar.js?v=20261211-secaprende1"></script>
+<script src="portal-sidebar.js?v=20261211-procedimientos1"></script>
 <script src="portal-footer.js"></script>
 <link rel="stylesheet" href="portal-theme.css">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -20,7 +20,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="auth-config.js"></script>
 <script src="users-data.js?v=20260826-fastpages1"></script>
-<script src="auth.js?v=20261211-secaprende1"></script>
+<script src="auth.js?v=20261211-procedimientos1"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Open+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
@@ -94,6 +94,7 @@ html[data-theme="dark"] .badge{background:#1e3440;color:#c5d4de}
 .badge.apel{background:rgba(141,226,214,.3)}
 .badge.concursos{background:rgba(96,165,250,.28)}
 .badge.listados{background:rgba(255,204,0,.28)}
+.badge.legales{background:rgba(196,181,253,.45)}
 .badge.usuarios{background:rgba(148,163,184,.25)}
 .badge-stack{display:flex;flex-wrap:wrap;gap:4px}
 .roles-grid{
@@ -238,6 +239,10 @@ html[data-theme="dark"] .callout{background:rgba(255,204,0,.08);color:#f2f5f7}
             <span>Listados<span class="role-desc">Los módulos se definen en Permisos de roles</span></span>
           </label>
           <label>
+            <input type="checkbox" name="roles" value="legales">
+            <span>Legales<span class="role-desc">Expedientes y notas. Los módulos se definen en Permisos de roles</span></span>
+          </label>
+          <label>
             <input type="checkbox" name="roles" value="admin">
             <span>Admin<span class="role-desc">Todo + gestión de usuarios y permisos</span></span>
           </label>
@@ -266,7 +271,7 @@ html[data-theme="dark"] .callout{background:rgba(255,204,0,.08);color:#f2f5f7}
         <code>nombre, apellido, email, dni, fecha_nacimiento, reparticion, roles, activo</code>.
         Fechas en <code>DD/MM/AAAA</code> o <code>AAAA-MM-DD</code>.
         Repartición: <code>Sistemas, Administracion, RRHH, Listados, APEL, JUNTA, Concursos</code>.
-        Roles (uno o más, separados por coma): <code>admin</code>, <code>apel</code>, <code>concursos</code>, <code>listados</code>, <code>usuarios</code>.
+        Roles (uno o más, separados por coma): <code>admin</code>, <code>apel</code>, <code>concursos</code>, <code>listados</code>, <code>legales</code>, <code>usuarios</code>.
       </p>
       <label for="importFile">Archivo</label>
       <input id="importFile" type="file" accept=".csv,.xlsx,.xls">

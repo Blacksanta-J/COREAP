@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal COREAP · Procedimientos</title>
+<link rel="icon" href="assets/favicon.png" type="image/png" sizes="32x32">
+<link rel="icon" href="assets/favicon-48.png" type="image/png" sizes="48x48">
+<link rel="shortcut icon" href="assets/favicon.ico">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+    <script src="portal-auth-gate.js?v=20260826-fastpages1"></script>
+<script src="portal-theme.js"></script>
+    <script src="portal-header.js?v=20260825-sess2"></script>
+    <script src="portal-nav.js"></script>
+    <script src="portal-sidebar.js?v=20261211-procedimientos1"></script>
+    <script src="portal-footer.js"></script>
+    <link rel="stylesheet" href="portal-theme.css">
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="auth-config.js"></script>
+<script src="users-data.js?v=20260826-fastpages1"></script>
+<script src="auth.js?v=20261211-procedimientos1"></script>
+    <script>PortalAuth.ready().then(function(){ PortalAuth.requireAuth({ module: 'procedimientos' }); }).catch(function(){ PortalAuth.requireAuth({ module: 'procedimientos' }); });</script>
+    <style>
+        body.portal-tool-body { margin: 0; }
+        .proc-wrap { width: 100%; min-width: 0; }
+        .proc-note {
+            margin: 0 0 14px; padding: 12px 14px; border-radius: 8px;
+            background: var(--portal-input-bg); border: 1px solid var(--portal-border);
+            color: var(--portal-text); font-size: 14px; line-height: 1.5;
+        }
+        .proc-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 4px 0 14px; }
+        .proc-toolbar h2 { margin: 0; flex: 1; min-width: 180px; color: var(--portal-heading); font-size: 20px; }
+        .btn-proc {
+            border: none; border-radius: 8px; padding: 10px 14px; font-weight: 700; cursor: pointer;
+            background: var(--portal-topbar-bg); color: var(--portal-am); font-size: 14px;
+        }
+        .btn-proc.secondary { background: var(--portal-input-bg); color: var(--portal-heading); border: 1px solid var(--portal-border); }
+        .btn-proc.danger { background: transparent; color: var(--portal-error); border: 1px solid var(--portal-error); }
+        .btn-proc:disabled { opacity: .55; cursor: not-allowed; }
+        .cal-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+        .cal-nav strong { flex: 1; text-align: center; color: var(--portal-heading); text-transform: capitalize; }
+        .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+        .cal-dow { font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--portal-muted); text-align: center; }
+        .cal-day {
+            min-height: 92px; border: 1px solid var(--portal-border); border-radius: 8px;
+            background: var(--portal-surface); padding: 6px; text-align: left; color: inherit; cursor: pointer;
+        }
+        .cal-day.out { opacity: .45; }
+        .cal-day.today { outline: 2px solid var(--portal-am); }
+        .cal-day .n { font-size: 12px; font-weight: 700; color: var(--portal-heading); }
+        .chip {
+            display: block; width: 100%; margin-top: 4px; border: none; border-radius: 6px;
+            padding: 3px 5px; font-size: 11px; line-height: 1.3; text-align: left; cursor: pointer;
+            background: var(--portal-cy-light, var(--portal-input-bg)); color: var(--portal-heading);
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .chip.done { background: rgba(22, 163, 74, .18); }
+        .chip.partial { background: rgba(255, 204, 0, .35); }
+        .board { display: grid; gap: 12px; }
+        .event-card {
+            border: 1px solid var(--portal-border); border-radius: 10px; background: var(--portal-surface);
+            padding: 14px; text-align: left; width: 100%; cursor: pointer; color: inherit;
+        }
+        .event-card h3 { margin: 0 0 4px; font-size: 16px; color: var(--portal-heading); }
+        .meta { color: var(--portal-muted); font-size: 13px; }
+        .bar { height: 8px; border-radius: 99px; background: var(--portal-input-bg); margin: 10px 0; overflow: hidden; }
+        .bar span { display: block; height: 100%; background: #c9a227; }
+        .bar.full span { background: var(--portal-success, #16803c); }
+        .step-line { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin-top: 6px; color: var(--portal-text); }
+        .step-line input { margin-top: 3px; }
+        .role-pill {
+            display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .3px;
+            text-transform: uppercase; padding: 2px 6px; border-radius: 99px;
+            background: var(--portal-input-bg); color: var(--portal-heading); margin-left: 6px;
+        }
+        .config-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+        .config-col { border: 1px solid var(--portal-border); border-radius: 10px; padding: 12px; background: var(--portal-surface); min-width: 0; }
+        .config-col h3 { margin: 0 0 10px; font-size: 14px; color: var(--portal-heading); }
+        .pick {
+            display: block; width: 100%; text-align: left; margin: 0 0 6px; padding: 8px 10px;
+            border-radius: 8px; border: 1px solid var(--portal-border); background: var(--portal-input-bg);
+            color: var(--portal-text); cursor: pointer;
+        }
+        .pick.active { background: var(--portal-topbar-bg); color: var(--portal-am); border-color: var(--portal-topbar-bg); }
+        label.field { display: block; font-size: 12px; font-weight: 700; color: var(--portal-muted); margin: 10px 0 4px; }
+        input.field, select.field, textarea.field {
+            width: 100%; box-sizing: border-box; border: 1px solid var(--portal-border); border-radius: 8px;
+            padding: 8px 10px; background: var(--portal-input-bg); color: var(--portal-text); font: inherit;
+        }
+        textarea.field { min-height: 68px; resize: vertical; }
+        .step-editor { border-top: 1px solid var(--portal-border); margin-top: 10px; padding-top: 8px; }
+        .row-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+        .modal-overlay { display: none; position: fixed; inset: 0; background: var(--portal-overlay, rgba(0,0,0,.45)); z-index: 60; align-items: flex-start; justify-content: center; padding: 24px 16px; overflow: auto; }
+        .modal-overlay.visible { display: flex; }
+        .modal-card { width: 100%; max-width: 720px; background: var(--portal-surface); color: var(--portal-text); border-radius: 12px; border: 1px solid var(--portal-border); padding: 18px; margin: auto; }
+        .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .modal-head h3 { margin: 0; color: var(--portal-heading); }
+        .icon-btn { width: 36px; height: 36px; border: none; border-radius: 8px; background: var(--portal-input-bg); color: var(--portal-heading); cursor: pointer; }
+        .modal-error { color: var(--portal-error); font-weight: 700; font-size: 14px; min-height: 1.2em; }
+        .check-step { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--portal-border); }
+        .check-step p { margin: 4px 0; font-size: 13px; color: var(--portal-muted); }
+        .check-step strong { color: var(--portal-heading); }
+        @media (max-width: 900px) {
+            .config-grid { grid-template-columns: 1fr; }
+            .cal-day { min-height: 64px; padding: 4px; }
+            .chip { font-size: 10px; }
+        }
+    </style>
+<link rel="stylesheet" href="portal-obelisco.css"></head>
+<body class="portal-tool-body">
+<div class="page-shell portal-tool-body">
+<header id="portal-header"></header>
+<div class="layout">
+<aside id="portal-sidebar"></aside>
+<div class="content portal-tool-content">
+<main class="portal-tool-main">
+<div class="page-intro" style="margin-bottom:20px;background:var(--portal-surface);border:1px solid var(--portal-border);border-radius:10px;padding:18px 20px;box-shadow:var(--portal-shadow);">
+    <h1 style="font-size:26px;margin:0 0 6px;color:var(--portal-heading);font-family:'Archivo','Open Sans',system-ui,sans-serif;">Procedimientos</h1>
+    <p style="margin:0;color:var(--portal-muted);font-size:14px;line-height:1.6;">Calendario de tareas por equipo. Cada tipo tiene su paso a paso. Quien tiene el rol marca lo que ya hizo, y el tablero muestra el avance.</p>
+</div>
+<div class="portal-tool-panel proc-wrap">
+    <div id="cloudNote" class="proc-note"></div>
+    <nav class="processor-tabs" aria-label="Vistas">
+        <button type="button" class="active" id="tabCal" data-view="calendario">Calendario</button>
+        <button type="button" id="tabBoard" data-view="tablero">Tablero</button>
+        <button type="button" id="tabConfig" data-view="config">Configuración</button>
+    </nav>
+    <section id="view-calendario"></section>
+    <section id="view-tablero" hidden></section>
+    <section id="view-config" hidden></section>
+</div>
+</main>
+</div>
+</div>
+<div class="portal-footer" id="portal-footer"></div>
+</div>
+
+<div id="modal" class="modal-overlay">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-head">
+            <h3 id="modalTitle">Procedimiento</h3>
+            <button type="button" class="icon-btn" id="modalClose" aria-label="Cerrar">✕</button>
+        </div>
+        <div id="modalBody"></div>
+        <p class="modal-error" id="modalError"></p>
+        <div class="row-actions" id="modalActions"></div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var KEY = 'portal-procedimientos-v1';
+    var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    var DOW = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+    var state = {
+        catalog: null,
+        events: [],
+        cursor: new Date(),
+        view: 'calendario',
+        user: null,
+        cloud: 'local',
+        typeId: '',
+        subtypeId: '',
+        editingId: ''
+    };
+
+    function defaultCatalog() {
+        return {
+            types: [
+                {
+                    id: 'concurso',
+                    name: 'Concurso',
+                    subtypes: [
+                        {
+                            id: 'traslado',
+                            name: 'Traslado',
+                            steps: [
+                                { id: 'traslado-listado', role: 'apel', title: 'Armar el listado para subir a acto público en traslado', detail: 'APEL arma el listado que se sube al acto público de traslado.' },
+                                { id: 'traslado-vacantes', role: 'apel', title: 'Armar las vacantes para subir a traslado', detail: 'APEL arma las vacantes de este traslado.' },
+                                { id: 'traslado-nota', role: 'legales', title: 'Sacar la nota del comunicado', detail: 'Expedientes / Legales redacta la nota que se usa como comunicado de este traslado.' },
+                                { id: 'traslado-movimientos', role: 'concursos', title: 'Cargar los movimientos', detail: 'Concursos carga los movimientos cuando el listado, las vacantes y la nota están listos.' }
+                            ]
+                        },
+                        { id: 'acumulacion', name: 'Acumulación', steps: [] },
+                        { id: 'ingreso', name: 'Ingreso', steps: [] },
+                        { id: 'secundaria-aprende', name: 'Secundaria Aprende', steps: [] }
+                    ]
+                },
+                { id: 'listado', name: 'Listado', subtypes: [{ id: 'listado-general', name: 'General', steps: [] }] }
+            ]
+        };
+    }
+
+    function clone(v) { return JSON.parse(JSON.stringify(v)); }
+    function uid(prefix) { return prefix + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+    function isoDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+    function todayIso() { return isoDate(new Date()); }
+    function formatDay(iso) {
+        var p = String(iso || '').split('-');
+        if (p.length !== 3) return iso || '';
+        return p[2] + '/' + p[1] + '/' + p[0];
+    }
+    function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function isAdmin() {
+        return !!(window.PortalAuth && PortalAuth.isAdminUser && PortalAuth.isAdminUser(state.user));
+    }
+    function myRoles() {
+        if (!window.PortalAuth || !PortalAuth.userRoles) return [];
+        return PortalAuth.userRoles(state.user);
+    }
+    function roleLabel(role) {
+        var labels = (window.PortalAuth && PortalAuth.ROLE_LABELS) || {};
+        return labels[role] || role || 'Equipo';
+    }
+    function canCheck(step) {
+        if (isAdmin()) return true;
+        return myRoles().indexOf(step.role) !== -1;
+    }
+    function progress(ev) {
+        var steps = (ev && ev.steps) || [];
+        var done = steps.filter(function (s) { return s.done; }).length;
+        return { done: done, total: steps.length };
+    }
+    function findType(id) {
+        return (state.catalog.types || []).filter(function (t) { return t.id === id; })[0] || null;
+    }
+    function findSubtype(type, id) {
+        if (!type) return null;
+        return (type.subtypes || []).filter(function (s) { return s.id === id; })[0] || null;
+    }
+    function usersForRole(role) {
+        var list = (window.PortalAuth && PortalAuth.getUsers) ? PortalAuth.getUsers() : [];
+        return list.filter(function (u) {
+            if (u.active === false) return false;
+            var roles = PortalAuth.userRoles ? PortalAuth.userRoles(u) : [u.role];
+            return roles.indexOf(role) !== -1;
+        });
+    }
+
+    function readLocal() {
+        try {
+            var raw = localStorage.getItem(KEY);
+            return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
+    }
+    function writeLocal() {
+        localStorage.setItem(KEY, JSON.stringify({ catalog: state.catalog, events: state.events }));
+    }
+    function cloudDb() {
+        if (!window.PortalAuth || !PortalAuth.isFirebaseEnabled || !PortalAuth.isFirebaseEnabled()) return null;
+        if (!window.firebase || !firebase.apps || !firebase.apps.length || !firebase.firestore) return null;
+        return firebase.firestore();
+    }
+    function setNote() {
+        var el = document.getElementById('cloudNote');
+        if (!el) return;
+        if (state.cloud === 'cloud') {
+            el.textContent = 'El avance se comparte con el equipo. Cada persona marca el paso de su rol y en el tablero se ve cómo va.';
+        } else if (state.cloud === 'error') {
+            el.textContent = 'No se pudo guardar en la nube. El cambio quedó en este navegador. Un admin tiene que publicar las reglas de Firestore (procedimientos_eventos y config/procedimientos_catalog).';
+        } else {
+            el.textContent = 'Todavía no hay sesión en la nube: los procedimientos quedan en este navegador. Cuando ingresás con Google, el equipo los ve juntos.';
+        }
+    }
+
+    function saveCatalog() {
+        writeLocal();
+        var db = cloudDb();
+        if (!db || !isAdmin()) return Promise.resolve();
+        return db.collection('config').doc('procedimientos_catalog').set({
+            types: state.catalog.types,
+            updatedAt: new Date().toISOString(),
+            updatedBy: (state.user && state.user.email) || ''
+        }).then(function () {
+            state.cloud = 'cloud';
+            setNote();
+        }).catch(function (err) {
+            console.error(err);
+            state.cloud = 'error';
+            setNote();
+            throw err;
+        });
+    }
+    function saveEvent(ev) {
+        var idx = -1;
+        state.events.forEach(function (item, i) { if (item.id === ev.id) idx = i; });
+        if (idx >= 0) state.events[idx] = ev;
+        else state.events.push(ev);
+        writeLocal();
+        render();
+        var db = cloudDb();
+        if (!db) return Promise.resolve();
+        return db.collection('procedimientos_eventos').doc(ev.id).set(ev).then(function () {
+            state.cloud = 'cloud';
+            setNote();
+        }).catch(function (err) {
+            console.error(err);
+            state.cloud = 'error';
+            setNote();
+        });
+    }
+    function deleteEvent(id) {
+        state.events = state.events.filter(function (ev) { return ev.id !== id; });
+        writeLocal();
+        render();
+        var db = cloudDb();
+        if (!db) return Promise.resolve();
+        return db.collection('procedimientos_eventos').doc(id).delete().catch(function (err) {
+            console.error(err);
+            state.cloud = 'error';
+            setNote();
+        });
+    }
+
+    function pullCloud() {
+        var db = cloudDb();
+        if (!db) return;
+        var auth = firebase.auth && firebase.auth();
+        if (!auth) return;
+        var started = false;
+        function start() {
+            if (started) return;
+            started = true;
+            db.collection('config').doc('procedimientos_catalog').get().then(function (snap) {
+                if (snap.exists && snap.data() && Array.isArray(snap.data().types) && snap.data().types.length) {
+                    state.catalog = { types: snap.data().types };
+                } else if (isAdmin()) {
+                    return saveCatalog();
+                }
+                writeLocal();
+                state.cloud = 'cloud';
+                setNote();
+                render();
+            }).catch(function (err) {
+                console.warn(err);
+                state.cloud = 'error';
+                setNote();
+            });
+            db.collection('procedimientos_eventos').onSnapshot(function (snap) {
+                var list = [];
+                snap.forEach(function (doc) { list.push(doc.data()); });
+                state.events = list;
+                writeLocal();
+                state.cloud = 'cloud';
+                setNote();
+                render();
+                if (state.editingId) fillModal(state.events.filter(function (ev) { return ev.id === state.editingId; })[0] || null);
+            }, function (err) {
+                console.warn(err);
+                state.cloud = 'error';
+                setNote();
+            });
+        }
+        if (auth.currentUser) start();
+        else {
+            var wait = setTimeout(function () {}, 1500);
+            var unsub = auth.onAuthStateChanged(function (user) {
+                clearTimeout(wait);
+                if (user) {
+                    try { unsub(); } catch (e) {}
+                    start();
+                }
+            });
+            setTimeout(function () {
+                if (!started && auth.currentUser) start();
+            }, 1600);
+        }
+    }
+
+    function showView(id) {
+        state.view = id;
+        ['calendario', 'tablero', 'config'].forEach(function (name) {
+            var section = document.getElementById('view-' + name);
+            if (section) section.hidden = name !== id;
+            var btn = document.querySelector('[data-view="' + name + '"]');
+            if (btn) btn.classList.toggle('active', name === id);
+        });
+        var configBtn = document.getElementById('tabConfig');
+        if (configBtn) configBtn.hidden = !isAdmin();
+        try { history.replaceState(null, '', '#' + id); } catch (e) {}
+    }
+
+    function eventsOn(iso) {
+        return state.events.filter(function (ev) { return ev.date === iso; }).sort(function (a, b) {
+            return String(a.title).localeCompare(String(b.title));
+        });
+    }
+
+    function renderCalendar() {
+        var root = document.getElementById('view-calendario');
+        var y = state.cursor.getFullYear();
+        var m = state.cursor.getMonth();
+        var first = new Date(y, m, 1);
+        var startPad = (first.getDay() + 6) % 7;
+        var days = new Date(y, m + 1, 0).getDate();
+        var html = '<div class="proc-toolbar"><h2>Calendario</h2>';
+        if (isAdmin()) html += '<button type="button" class="btn-proc" id="btnNew">Nuevo procedimiento</button>';
+        html += '</div><div class="cal-nav"><button type="button" class="btn-proc secondary" id="prevMonth">←</button><strong>' + MESES[m] + ' ' + y + '</strong><button type="button" class="btn-proc secondary" id="nextMonth">→</button></div>';
+        html += '<div class="cal-grid">';
+        DOW.forEach(function (d) { html += '<div class="cal-dow">' + d + '</div>'; });
+        for (var i = 0; i < startPad; i++) html += '<div class="cal-day out"></div>';
+        for (var day = 1; day <= days; day++) {
+            var date = new Date(y, m, day);
+            var iso = isoDate(date);
+            var cls = 'cal-day' + (iso === todayIso() ? ' today' : '');
+            html += '<button type="button" class="' + cls + '" data-day="' + iso + '"><div class="n">' + day + '</div>';
+            eventsOn(iso).forEach(function (ev) {
+                var p = progress(ev);
+                var tone = p.total && p.done === p.total ? 'done' : (p.done ? 'partial' : '');
+                html += '<span class="chip ' + tone + '" data-open="' + escapeHtml(ev.id) + '">' + escapeHtml(ev.subtypeName || ev.title) + ' ' + p.done + '/' + p.total + '</span>';
+            });
+            html += '</button>';
+        }
+        html += '</div>';
+        root.innerHTML = html;
+    }
+
+    function renderBoard() {
+        var root = document.getElementById('view-tablero');
+        var list = state.events.slice().sort(function (a, b) {
+            return String(a.date).localeCompare(String(b.date)) || String(a.title).localeCompare(String(b.title));
+        });
+        var openMine = 0;
+        list.forEach(function (ev) {
+            (ev.steps || []).forEach(function (step) {
+                if (!step.done && canCheck(step)) openMine += 1;
+            });
+        });
+        var html = '<div class="proc-toolbar"><h2>Tablero</h2><span class="meta">' + openMine + ' paso' + (openMine === 1 ? '' : 's') + ' pendiente' + (openMine === 1 ? '' : 's') + ' de tu equipo</span></div>';
+        if (!list.length) {
+            html += '<p class="meta">Todavía no hay procedimientos en el calendario.</p>';
+        }
+        html += '<div class="board">';
+        list.forEach(function (ev) {
+            var p = progress(ev);
+            var pct = p.total ? Math.round(p.done * 100 / p.total) : 0;
+            html += '<button type="button" class="event-card" data-open="' + escapeHtml(ev.id) + '">';
+            html += '<h3>' + escapeHtml(ev.title) + '</h3>';
+            html += '<div class="meta">' + escapeHtml(formatDay(ev.date)) + ' · ' + escapeHtml(ev.typeName) + ' · ' + escapeHtml(ev.subtypeName) + '</div>';
+            html += '<div class="bar' + (p.total && p.done === p.total ? ' full' : '') + '"><span style="width:' + pct + '%"></span></div>';
+            html += '<div class="meta">' + p.done + ' de ' + p.total + ' pasos</div>';
+            (ev.steps || []).forEach(function (step) {
+                html += '<div class="step-line"><span>' + (step.done ? '☑' : '☐') + '</span><span>' + escapeHtml(step.title) + '<span class="role-pill">' + escapeHtml(roleLabel(step.role)) + '</span></span></div>';
+            });
+            html += '</button>';
+        });
+        html += '</div>';
+        root.innerHTML = html;
+    }
+
+    function renderConfig() {
+        var root = document.getElementById('view-config');
+        if (!isAdmin()) {
+            root.innerHTML = '';
+            return;
+        }
+        if (!state.typeId || !findType(state.typeId)) state.typeId = (state.catalog.types[0] && state.catalog.types[0].id) || '';
+        var type = findType(state.typeId);
+        if (!state.subtypeId || !findSubtype(type, state.subtypeId)) state.subtypeId = (type && type.subtypes[0] && type.subtypes[0].id) || '';
+        var sub = findSubtype(type, state.subtypeId);
+        var roles = (window.PortalAuth && PortalAuth.ROLE_ORDER) || ['apel', 'concursos', 'listados', 'legales'];
+        var html = '<div class="proc-toolbar"><h2>Paso a paso</h2><button type="button" class="btn-proc" id="saveCatalog">Guardar guía</button></div>';
+        html += '<p class="meta" style="margin-bottom:12px">Los procedimientos que ya están en el calendario no cambian. La guía nueva vale para los que crees después.</p>';
+        html += '<div class="config-grid">';
+        html += '<div class="config-col"><h3>Tipo de tarea</h3>';
+        state.catalog.types.forEach(function (t) {
+            html += '<button type="button" class="pick' + (t.id === state.typeId ? ' active' : '') + '" data-type="' + escapeHtml(t.id) + '">' + escapeHtml(t.name) + '</button>';
+        });
+        html += '<label class="field" for="newType">Nuevo tipo</label><input class="field" id="newType" placeholder="Ej. Concurso, Listado">';
+        html += '<div class="row-actions"><button type="button" class="btn-proc secondary" id="addType">Agregar tipo</button>';
+        if (type) html += '<button type="button" class="btn-proc danger" id="delType">Borrar tipo</button>';
+        html += '</div></div>';
+
+        html += '<div class="config-col"><h3>Variante</h3>';
+        if (type) {
+            (type.subtypes || []).forEach(function (s) {
+                html += '<button type="button" class="pick' + (s.id === state.subtypeId ? ' active' : '') + '" data-subtype="' + escapeHtml(s.id) + '">' + escapeHtml(s.name) + '</button>';
+            });
+            html += '<label class="field" for="newSub">Nueva variante</label><input class="field" id="newSub" placeholder="Ej. Traslado, Ingreso">';
+            html += '<div class="row-actions"><button type="button" class="btn-proc secondary" id="addSub">Agregar variante</button>';
+            if (sub) html += '<button type="button" class="btn-proc danger" id="delSub">Borrar variante</button>';
+            html += '</div>';
+        } else html += '<p class="meta">Primero creá un tipo.</p>';
+        html += '</div>';
+
+        html += '<div class="config-col"><h3>Pasos</h3>';
+        if (sub) {
+            (sub.steps || []).forEach(function (step, index) {
+                html += '<div class="step-editor" data-step="' + escapeHtml(step.id) + '">';
+                html += '<label class="field">Paso ' + (index + 1) + '</label>';
+                html += '<input class="field" data-field="title" value="' + escapeHtml(step.title) + '">';
+                html += '<label class="field">Cómo se hace</label>';
+                html += '<textarea class="field" data-field="detail">' + escapeHtml(step.detail || '') + '</textarea>';
+                html += '<label class="field">Equipo</label><select class="field" data-field="role">';
+                roles.forEach(function (role) {
+                    html += '<option value="' + escapeHtml(role) + '"' + (step.role === role ? ' selected' : '') + '>' + escapeHtml(roleLabel(role)) + '</option>';
+                });
+                html += '</select><div class="row-actions">';
+                html += '<button type="button" class="btn-proc secondary" data-move="-1">Subir</button>';
+                html += '<button type="button" class="btn-proc secondary" data-move="1">Bajar</button>';
+                html += '<button type="button" class="btn-proc danger" data-del-step="1">Quitar</button>';
+                html += '</div></div>';
+            });
+            html += '<div class="row-actions"><button type="button" class="btn-proc secondary" id="addStep">Agregar paso</button></div>';
+        } else html += '<p class="meta">Elegí una variante para cargar los pasos.</p>';
+        html += '</div></div>';
+        root.innerHTML = html;
+    }
+
+    function render() {
+        if (!state.catalog) state.catalog = defaultCatalog();
+        renderCalendar();
+        renderBoard();
+        renderConfig();
+        showView(state.view);
+    }
+
+    function stepsFrom(sub) {
+        return (sub.steps || []).map(function (step) {
+            return {
+                id: step.id,
+                title: step.title,
+                detail: step.detail || '',
+                role: step.role,
+                assigneeEmail: '',
+                assigneeName: '',
+                done: false,
+                doneAt: '',
+                doneByEmail: '',
+                doneByName: ''
+            };
+        });
+    }
+
+    function personName(user) {
+        if (!user) return '';
+        if (window.PortalAuth && PortalAuth.displayName) return PortalAuth.displayName(user);
+        return user.nombre || user.email || '';
+    }
+
+    function fillModal(ev) {
+        var body = document.getElementById('modalBody');
+        var actions = document.getElementById('modalActions');
+        var title = document.getElementById('modalTitle');
+        document.getElementById('modalError').textContent = '';
+        var creating = !ev;
+        title.textContent = creating ? 'Nuevo procedimiento' : ev.title;
+        var types = state.catalog.types || [];
+        var typeId = ev ? ev.typeId : (state.typeId || (types[0] && types[0].id) || '');
+        var type = findType(typeId) || types[0];
+        var subtypeId = ev ? ev.subtypeId : (state.subtypeId || (type && type.subtypes[0] && type.subtypes[0].id) || '');
+        var sub = findSubtype(type, subtypeId) || (type && type.subtypes[0]);
+        var steps = ev ? ev.steps : stepsFrom(sub || { steps: [] });
+        var date = ev ? ev.date : (state.presetDate || todayIso());
+        var html = '';
+        if (creating) {
+            html += '<label class="field" for="evTitle">Nombre</label><input class="field" id="evTitle" placeholder="Ej. Traslado marzo">';
+            html += '<label class="field" for="evDate">Fecha</label><input class="field" id="evDate" type="date" value="' + escapeHtml(date) + '">';
+            html += '<label class="field" for="evType">Tipo</label><select class="field" id="evType">';
+            types.forEach(function (t) {
+                html += '<option value="' + escapeHtml(t.id) + '"' + (type && t.id === type.id ? ' selected' : '') + '>' + escapeHtml(t.name) + '</option>';
+            });
+            html += '</select><label class="field" for="evSub">Variante</label><select class="field" id="evSub">';
+            ((type && type.subtypes) || []).forEach(function (s) {
+                html += '<option value="' + escapeHtml(s.id) + '"' + (sub && s.id === sub.id ? ' selected' : '') + '>' + escapeHtml(s.name) + '</option>';
+            });
+            html += '</select>';
+        } else if (isAdmin()) {
+            html += '<label class="field" for="evTitle">Nombre</label><input class="field" id="evTitle" value="' + escapeHtml(ev.title) + '">';
+            html += '<label class="field" for="evDate">Fecha</label><input class="field" id="evDate" type="date" value="' + escapeHtml(ev.date) + '">';
+            html += '<p class="meta">' + escapeHtml(ev.typeName) + ' · ' + escapeHtml(ev.subtypeName) + '</p>';
+        } else {
+            html += '<p class="meta">' + escapeHtml(formatDay(ev.date)) + ' · ' + escapeHtml(ev.typeName) + ' · ' + escapeHtml(ev.subtypeName) + '</p>';
+        }
+        if (!steps.length) {
+            html += '<p class="meta">Esta variante no tiene pasos. Cargalos en Configuración.</p>';
+        }
+        steps.forEach(function (step) {
+            var people = usersForRole(step.role);
+            html += '<div class="check-step">';
+            if (!creating) {
+                html += '<input type="checkbox" data-check="' + escapeHtml(step.id) + '"' + (step.done ? ' checked' : '') + (canCheck(step) ? '' : ' disabled') + '>';
+            }
+            html += '<div style="flex:1;min-width:0"><strong>' + escapeHtml(step.title) + '</strong><span class="role-pill">' + escapeHtml(roleLabel(step.role)) + '</span>';
+            if (step.detail) html += '<p>' + escapeHtml(step.detail) + '</p>';
+            if (isAdmin()) {
+                html += '<label class="field">Persona asignada</label><select class="field" data-assign="' + escapeHtml(step.id) + '">';
+                html += '<option value="">Todo el equipo</option>';
+                people.forEach(function (u) {
+                    var selected = step.assigneeEmail && step.assigneeEmail === u.email ? ' selected' : '';
+                    html += '<option value="' + escapeHtml(u.email) + '"' + selected + '>' + escapeHtml(personName(u)) + '</option>';
+                });
+                html += '</select>';
+            } else {
+                html += '<p>Responsable: ' + escapeHtml(step.assigneeName || ('equipo de ' + roleLabel(step.role))) + '</p>';
+            }
+            if (step.done) html += '<p>Hecho por ' + escapeHtml(step.doneByName || step.doneByEmail || 'el equipo') + (step.doneAt ? ' · ' + escapeHtml(formatDay(String(step.doneAt).slice(0, 10))) : '') + '</p>';
+            else if (!creating && !canCheck(step)) html += '<p>Lo marca el equipo de ' + escapeHtml(roleLabel(step.role)) + '.</p>';
+            html += '</div></div>';
+        });
+        body.innerHTML = html;
+        actions.innerHTML = '';
+        if (creating) {
+            actions.innerHTML = '<button type="button" class="btn-proc" id="createEvent">Crear</button>';
+        } else if (isAdmin()) {
+            actions.innerHTML = '<button type="button" class="btn-proc" id="saveEventMeta">Guardar</button><button type="button" class="btn-proc danger" id="removeEvent">Borrar</button>';
+        }
+        function refillCreate() {
+            var keepTitle = (document.getElementById('evTitle') || {}).value || '';
+            state.presetDate = (document.getElementById('evDate') || {}).value || state.presetDate;
+            fillModal(null);
+            var titleInput = document.getElementById('evTitle');
+            if (titleInput) titleInput.value = keepTitle;
+        }
+        var typeSel = document.getElementById('evType');
+        if (typeSel) typeSel.addEventListener('change', function () {
+            state.typeId = typeSel.value;
+            state.subtypeId = '';
+            refillCreate();
+        });
+        var subSel = document.getElementById('evSub');
+        if (subSel) subSel.addEventListener('change', function () {
+            state.subtypeId = subSel.value;
+            refillCreate();
+        });
+    }
+
+    function openModal(ev, date) {
+        state.editingId = ev ? ev.id : '';
+        state.presetDate = date || (ev && ev.date) || todayIso();
+        if (ev) {
+            state.typeId = ev.typeId;
+            state.subtypeId = ev.subtypeId;
+        }
+        fillModal(ev || null);
+        document.getElementById('modal').classList.add('visible');
+    }
+    function closeModal() {
+        state.editingId = '';
+        document.getElementById('modal').classList.remove('visible');
+    }
+
+    function readAssignees(steps) {
+        return steps.map(function (step) {
+            var sel = document.querySelector('[data-assign="' + step.id + '"]');
+            var email = sel ? sel.value : (step.assigneeEmail || '');
+            var name = '';
+            if (email) {
+                var user = usersForRole(step.role).filter(function (u) { return u.email === email; })[0];
+                name = personName(user) || email;
+            }
+            var copy = clone(step);
+            copy.assigneeEmail = email;
+            copy.assigneeName = name;
+            return copy;
+        });
+    }
+
+    function createFromModal() {
+        var err = document.getElementById('modalError');
+        var title = (document.getElementById('evTitle').value || '').trim();
+        var date = document.getElementById('evDate').value;
+        var type = findType(document.getElementById('evType').value);
+        var sub = findSubtype(type, document.getElementById('evSub').value);
+        if (!title || !date || !type || !sub) {
+            err.textContent = 'Completá nombre, fecha, tipo y variante.';
+            return;
+        }
+        var steps = readAssignees(stepsFrom(sub));
+        if (!steps.length) {
+            err.textContent = 'Esta variante no tiene pasos. Cargalos en Configuración.';
+            return;
+        }
+        var ev = {
+            id: uid('evt'),
+            title: title,
+            date: date,
+            typeId: type.id,
+            typeName: type.name,
+            subtypeId: sub.id,
+            subtypeName: sub.name,
+            steps: steps,
+            createdAt: new Date().toISOString(),
+            createdByEmail: (state.user && state.user.email) || ''
+        };
+        saveEvent(ev);
+        closeModal();
+    }
+
+    function currentEvent() {
+        return state.events.filter(function (ev) { return ev.id === state.editingId; })[0] || null;
+    }
+
+    document.body.addEventListener('click', function (e) {
+        var t = e.target;
+        if (t.id === 'prevMonth') {
+            state.cursor = new Date(state.cursor.getFullYear(), state.cursor.getMonth() - 1, 1);
+            render();
+            return;
+        }
+        if (t.id === 'nextMonth') {
+            state.cursor = new Date(state.cursor.getFullYear(), state.cursor.getMonth() + 1, 1);
+            render();
+            return;
+        }
+        if (t.id === 'btnNew') {
+            openModal(null, todayIso());
+            return;
+        }
+        var opener = t.closest && t.closest('[data-open]');
+        if (opener) {
+            e.preventDefault();
+            var found = state.events.filter(function (ev) { return ev.id === opener.getAttribute('data-open'); })[0];
+            if (found) openModal(found);
+            return;
+        }
+        var day = t.closest && t.closest('[data-day]');
+        if (day) {
+            if (isAdmin()) openModal(null, day.getAttribute('data-day'));
+            return;
+        }
+        if (t.getAttribute && t.getAttribute('data-view')) {
+            showView(t.getAttribute('data-view'));
+            return;
+        }
+        if (t.getAttribute && t.getAttribute('data-type')) {
+            state.typeId = t.getAttribute('data-type');
+            state.subtypeId = '';
+            renderConfig();
+            return;
+        }
+        if (t.getAttribute && t.getAttribute('data-subtype')) {
+            state.subtypeId = t.getAttribute('data-subtype');
+            renderConfig();
+            return;
+        }
+        if (t.id === 'addType') {
+            var name = (document.getElementById('newType').value || '').trim();
+            if (!name) return;
+            var created = { id: uid('tipo'), name: name, subtypes: [] };
+            state.catalog.types.push(created);
+            state.typeId = created.id;
+            state.subtypeId = '';
+            renderConfig();
+            return;
+        }
+        if (t.id === 'delType') {
+            if (!window.confirm('¿Borrar este tipo y sus variantes? Los procedimientos ya creados no se borran.')) return;
+            state.catalog.types = state.catalog.types.filter(function (item) { return item.id !== state.typeId; });
+            state.typeId = '';
+            renderConfig();
+            return;
+        }
+        if (t.id === 'addSub') {
+            var type = findType(state.typeId);
+            var subName = (document.getElementById('newSub').value || '').trim();
+            if (!type || !subName) return;
+            var subtype = { id: uid('var'), name: subName, steps: [] };
+            type.subtypes.push(subtype);
+            state.subtypeId = subtype.id;
+            renderConfig();
+            return;
+        }
+        if (t.id === 'delSub') {
+            var owner = findType(state.typeId);
+            if (!owner) return;
+            owner.subtypes = owner.subtypes.filter(function (item) { return item.id !== state.subtypeId; });
+            state.subtypeId = '';
+            renderConfig();
+            return;
+        }
+        if (t.id === 'addStep') {
+            var current = findSubtype(findType(state.typeId), state.subtypeId);
+            if (!current) return;
+            current.steps.push({ id: uid('paso'), title: 'Nuevo paso', detail: '', role: 'concursos' });
+            renderConfig();
+            return;
+        }
+        if (t.id === 'saveCatalog') {
+            saveCatalog().then(function () {
+                var btn = document.getElementById('saveCatalog');
+                if (btn) btn.textContent = 'Guardado';
+            }).catch(function () {});
+            return;
+        }
+        if (t.getAttribute && t.getAttribute('data-del-step')) {
+            var box = t.closest('.step-editor');
+            var sub = findSubtype(findType(state.typeId), state.subtypeId);
+            if (!box || !sub) return;
+            sub.steps = sub.steps.filter(function (step) { return step.id !== box.getAttribute('data-step'); });
+            renderConfig();
+            return;
+        }
+        if (t.getAttribute && t.getAttribute('data-move')) {
+            var editor = t.closest('.step-editor');
+            var variant = findSubtype(findType(state.typeId), state.subtypeId);
+            if (!editor || !variant) return;
+            var delta = Number(t.getAttribute('data-move'));
+            var from = -1;
+            variant.steps.forEach(function (step, i) { if (step.id === editor.getAttribute('data-step')) from = i; });
+            var to = from + delta;
+            if (from < 0 || to < 0 || to >= variant.steps.length) return;
+            var moved = variant.steps.splice(from, 1)[0];
+            variant.steps.splice(to, 0, moved);
+            renderConfig();
+            return;
+        }
+        if (t.id === 'createEvent') createFromModal();
+        if (t.id === 'saveEventMeta') {
+            var live = currentEvent();
+            if (!live) return;
+            live.title = (document.getElementById('evTitle').value || '').trim() || live.title;
+            live.date = document.getElementById('evDate').value || live.date;
+            live.steps = readAssignees(live.steps || []);
+            saveEvent(live);
+            closeModal();
+        }
+        if (t.id === 'removeEvent') {
+            if (!window.confirm('¿Borrar este procedimiento del calendario?')) return;
+            if (state.editingId) deleteEvent(state.editingId);
+            closeModal();
+        }
+    });
+
+    function rememberStepField(t) {
+        if (!t.getAttribute || !t.getAttribute('data-field')) return;
+        var editor = t.closest('.step-editor');
+        var sub = findSubtype(findType(state.typeId), state.subtypeId);
+        if (!editor || !sub) return;
+        var step = sub.steps.filter(function (item) { return item.id === editor.getAttribute('data-step'); })[0];
+        if (step) step[t.getAttribute('data-field')] = t.value;
+    }
+    document.body.addEventListener('input', function (e) { rememberStepField(e.target); });
+    document.body.addEventListener('change', function (e) {
+        var t = e.target;
+        if (t.getAttribute && t.getAttribute('data-field')) {
+            rememberStepField(t);
+            return;
+        }
+        if (t.getAttribute && t.getAttribute('data-check')) {
+            var ev = currentEvent();
+            if (!ev) return;
+            var step = (ev.steps || []).filter(function (item) { return item.id === t.getAttribute('data-check'); })[0];
+            if (!step || !canCheck(step)) {
+                t.checked = !!(step && step.done);
+                return;
+            }
+            step.done = !!t.checked;
+            if (step.done) {
+                step.doneAt = new Date().toISOString();
+                step.doneByEmail = (state.user && state.user.email) || '';
+                step.doneByName = personName(state.user);
+            } else {
+                step.doneAt = '';
+                step.doneByEmail = '';
+                step.doneByName = '';
+            }
+            saveEvent(ev);
+            fillModal(ev);
+        }
+    });
+
+    document.getElementById('modalClose').addEventListener('click', closeModal);
+    document.getElementById('modal').addEventListener('click', function (e) {
+        if (e.target.id === 'modal') closeModal();
+    });
+
+    var initial = (location.hash || '').replace('#', '');
+    if (initial === 'tablero' || initial === 'config' || initial === 'calendario') state.view = initial;
+    var stored = readLocal();
+    state.catalog = (stored && stored.catalog && stored.catalog.types && stored.catalog.types.length) ? stored.catalog : defaultCatalog();
+    state.events = (stored && stored.events) || [];
+    setNote();
+
+    PortalAuth.ready().then(function () {
+        state.user = PortalAuth.currentUser();
+        if (window.PortalHeader && PortalHeader.fillUserMenu && state.user) PortalHeader.fillUserMenu(state.user);
+        if (state.view === 'config' && !isAdmin()) state.view = 'calendario';
+        render();
+        pullCloud();
+    });
+})();
+</script>
+</body>
+</html>
