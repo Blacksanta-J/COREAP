@@ -58,6 +58,8 @@
         }
         .chip.done { background: rgba(22, 163, 74, .18); }
         .chip.partial { background: rgba(255, 204, 0, .35); }
+        .chip.range { box-shadow: inset 3px 0 0 var(--portal-topbar-bg); }
+        .date-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .board { display: grid; gap: 12px; }
         .event-card {
             border: 1px solid var(--portal-border); border-radius: 10px; background: var(--portal-surface);
@@ -107,6 +109,7 @@
         @media (max-width: 900px) {
             .cal-day { min-height: 64px; padding: 4px; }
             .chip { font-size: 10px; }
+            .date-pair { grid-template-columns: 1fr; }
         }
     </style>
 <link rel="stylesheet" href="portal-obelisco.css"></head>
@@ -409,8 +412,23 @@
         try { history.replaceState(null, '', '#' + id); } catch (e) {}
     }
 
+    function eventRange(ev) {
+        var start = (ev && (ev.startDate || ev.date)) || '';
+        var end = (ev && (ev.endDate || start)) || '';
+        if (end < start) end = start;
+        return { start: start, end: end };
+    }
+    function formatRange(ev) {
+        var range = eventRange(ev);
+        if (!range.start) return '';
+        if (range.start === range.end) return formatDay(range.start);
+        return formatDay(range.start) + ' – ' + formatDay(range.end);
+    }
     function eventsOn(iso) {
-        return state.events.filter(function (ev) { return ev.date === iso; }).sort(function (a, b) {
+        return state.events.filter(function (ev) {
+            var range = eventRange(ev);
+            return iso >= range.start && iso <= range.end;
+        }).sort(function (a, b) {
             return String(a.title).localeCompare(String(b.title));
         });
     }
@@ -435,8 +453,10 @@
             html += '<button type="button" class="' + cls + '" data-day="' + iso + '"><div class="n">' + day + '</div>';
             eventsOn(iso).forEach(function (ev) {
                 var p = progress(ev);
+                var range = eventRange(ev);
                 var tone = p.total && p.done === p.total ? 'done' : (p.done ? 'partial' : '');
-                html += '<span class="chip ' + tone + '" data-open="' + escapeHtml(ev.id) + '">' + escapeHtml(ev.subtypeName || ev.title) + ' ' + p.done + '/' + p.total + '</span>';
+                if (range.start !== range.end) tone += ' range';
+                html += '<span class="chip ' + tone + '" data-open="' + escapeHtml(ev.id) + '" title="' + escapeHtml(formatRange(ev)) + '">' + escapeHtml(ev.subtypeName || ev.title) + ' ' + p.done + '/' + p.total + '</span>';
             });
             html += '</button>';
         }
@@ -447,7 +467,7 @@
     function renderBoard() {
         var root = document.getElementById('view-tablero');
         var list = state.events.slice().sort(function (a, b) {
-            return String(a.date).localeCompare(String(b.date)) || String(a.title).localeCompare(String(b.title));
+            return eventRange(a).start.localeCompare(eventRange(b).start) || String(a.title).localeCompare(String(b.title));
         });
         var openMine = 0;
         list.forEach(function (ev) {
@@ -465,7 +485,7 @@
             var pct = p.total ? Math.round(p.done * 100 / p.total) : 0;
             html += '<button type="button" class="event-card" data-open="' + escapeHtml(ev.id) + '">';
             html += '<h3>' + escapeHtml(ev.title) + '</h3>';
-            html += '<div class="meta">' + escapeHtml(formatDay(ev.date)) + ' · ' + escapeHtml(ev.typeName) + ' · ' + escapeHtml(ev.subtypeName) + '</div>';
+            html += '<div class="meta">' + escapeHtml(formatRange(ev)) + ' · ' + escapeHtml(ev.typeName) + ' · ' + escapeHtml(ev.subtypeName) + '</div>';
             html += '<div class="bar' + (p.total && p.done === p.total ? ' full' : '') + '"><span style="width:' + pct + '%"></span></div>';
             html += '<div class="meta">' + p.done + ' de ' + p.total + ' pasos</div>';
             (ev.steps || []).forEach(function (step) {
@@ -584,11 +604,17 @@
         var subtypeId = ev ? ev.subtypeId : (state.subtypeId || (type && type.subtypes[0] && type.subtypes[0].id) || '');
         var sub = findSubtype(type, subtypeId) || (type && type.subtypes[0]);
         var steps = ev ? ev.steps : stepsFrom(sub || { steps: [] });
-        var date = ev ? ev.date : (state.presetDate || todayIso());
+        var range = ev ? eventRange(ev) : {
+            start: state.presetStart || todayIso(),
+            end: state.presetEnd || state.presetStart || todayIso()
+        };
         var html = '';
+        function dateFields() {
+            return '<div class="date-pair"><div><label class="field" for="evStart">Fecha de inicio</label><input class="field" id="evStart" type="date" value="' + escapeHtml(range.start) + '"></div><div><label class="field" for="evEnd">Fecha de fin</label><input class="field" id="evEnd" type="date" value="' + escapeHtml(range.end) + '"></div></div>';
+        }
         if (creating) {
             html += '<label class="field" for="evTitle">Nombre</label><input class="field" id="evTitle" placeholder="Ej. Traslado marzo">';
-            html += '<label class="field" for="evDate">Fecha</label><input class="field" id="evDate" type="date" value="' + escapeHtml(date) + '">';
+            html += dateFields();
             html += '<label class="field" for="evType">Tipo</label><select class="field" id="evType">';
             types.forEach(function (t) {
                 html += '<option value="' + escapeHtml(t.id) + '"' + (type && t.id === type.id ? ' selected' : '') + '>' + escapeHtml(t.name) + '</option>';
@@ -600,10 +626,10 @@
             html += '</select>';
         } else if (isAdmin()) {
             html += '<label class="field" for="evTitle">Nombre</label><input class="field" id="evTitle" value="' + escapeHtml(ev.title) + '">';
-            html += '<label class="field" for="evDate">Fecha</label><input class="field" id="evDate" type="date" value="' + escapeHtml(ev.date) + '">';
+            html += dateFields();
             html += '<p class="meta">' + escapeHtml(ev.typeName) + ' · ' + escapeHtml(ev.subtypeName) + '</p>';
         } else {
-            html += '<p class="meta">' + escapeHtml(formatDay(ev.date)) + ' · ' + escapeHtml(ev.typeName) + ' · ' + escapeHtml(ev.subtypeName) + '</p>';
+            html += '<p class="meta">' + escapeHtml(formatRange(ev)) + ' · ' + escapeHtml(ev.typeName) + ' · ' + escapeHtml(ev.subtypeName) + '</p>';
         }
         if (!steps.length) {
             html += '<p class="meta">Esta variante no tiene pasos. Cargalos en Configuración.</p>';
@@ -640,7 +666,8 @@
         }
         function refillCreate() {
             var keepTitle = (document.getElementById('evTitle') || {}).value || '';
-            state.presetDate = (document.getElementById('evDate') || {}).value || state.presetDate;
+            state.presetStart = (document.getElementById('evStart') || {}).value || state.presetStart;
+            state.presetEnd = (document.getElementById('evEnd') || {}).value || state.presetEnd;
             fillModal(null);
             var titleInput = document.getElementById('evTitle');
             if (titleInput) titleInput.value = keepTitle;
@@ -660,7 +687,9 @@
 
     function openModal(ev, date) {
         state.editingId = ev ? ev.id : '';
-        state.presetDate = date || (ev && ev.date) || todayIso();
+        var opened = eventRange(ev || {});
+        state.presetStart = date || opened.start || todayIso();
+        state.presetEnd = date || opened.end || state.presetStart;
         if (ev) {
             state.typeId = ev.typeId;
             state.subtypeId = ev.subtypeId;
@@ -689,14 +718,26 @@
         });
     }
 
+    function readEventDates() {
+        var start = (document.getElementById('evStart') || {}).value || '';
+        var end = (document.getElementById('evEnd') || {}).value || '';
+        if (start && !end) end = start;
+        return { start: start, end: end };
+    }
+    function datesError(range) {
+        if (!range.start || !range.end) return 'Completá la fecha de inicio y la de fin.';
+        if (range.end < range.start) return 'La fecha de fin tiene que ser igual o posterior a la de inicio.';
+        return '';
+    }
     function createFromModal() {
         var err = document.getElementById('modalError');
         var title = (document.getElementById('evTitle').value || '').trim();
-        var date = document.getElementById('evDate').value;
+        var range = readEventDates();
         var type = findType(document.getElementById('evType').value);
         var sub = findSubtype(type, document.getElementById('evSub').value);
-        if (!title || !date || !type || !sub) {
-            err.textContent = 'Completá nombre, fecha, tipo y variante.';
+        var dateProblem = datesError(range);
+        if (!title || !type || !sub || dateProblem) {
+            err.textContent = dateProblem || 'Completá nombre, fechas, tipo y variante.';
             return;
         }
         var steps = readAssignees(stepsFrom(sub));
@@ -707,7 +748,9 @@
         var ev = {
             id: uid('evt'),
             title: title,
-            date: date,
+            date: range.start,
+            startDate: range.start,
+            endDate: range.end,
             typeId: type.id,
             typeName: type.name,
             subtypeId: sub.id,
@@ -867,8 +910,16 @@
         if (t.id === 'saveEventMeta') {
             var live = currentEvent();
             if (!live) return;
+            var range = readEventDates();
+            var problem = datesError(range);
+            if (problem) {
+                document.getElementById('modalError').textContent = problem;
+                return;
+            }
             live.title = (document.getElementById('evTitle').value || '').trim() || live.title;
-            live.date = document.getElementById('evDate').value || live.date;
+            live.date = range.start;
+            live.startDate = range.start;
+            live.endDate = range.end;
             live.steps = readAssignees(live.steps || []);
             saveEvent(live);
             closeModal();
