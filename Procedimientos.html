@@ -44,17 +44,21 @@
         .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
         .cal-dow { font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--portal-muted); text-align: center; }
         .cal-day {
-            min-height: 92px; border: 1px solid var(--portal-border); border-radius: 8px;
+            min-height: 108px; border: 1px solid var(--portal-border); border-radius: 8px;
             background: var(--portal-surface); padding: 6px; text-align: left; color: inherit; cursor: pointer;
         }
         .cal-day.out { opacity: .45; }
         .cal-day.today { outline: 2px solid var(--portal-am); }
         .cal-day .n { font-size: 12px; font-weight: 700; color: var(--portal-heading); }
         .chip {
-            display: block; width: 100%; margin-top: 4px; border: none; border-radius: 6px;
-            padding: 3px 5px; font-size: 11px; line-height: 1.3; text-align: left; cursor: pointer;
+            display: -webkit-box; width: 100%; margin-top: 4px; border: none; border-radius: 6px;
+            padding: 4px 6px; font-size: 12px; font-weight: 700; line-height: 1.25; text-align: left; cursor: pointer;
             background: var(--portal-cy-light, var(--portal-input-bg)); color: var(--portal-heading);
-            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal;
+        }
+        .type-pill {
+            display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px;
+            background: var(--portal-topbar-bg); color: var(--portal-am);
         }
         .chip.done { background: rgba(22, 163, 74, .18); }
         .chip.partial { background: rgba(255, 204, 0, .35); }
@@ -65,18 +69,40 @@
             border: 1px solid var(--portal-border); border-radius: 10px; background: var(--portal-surface);
             padding: 14px; text-align: left; width: 100%; cursor: pointer; color: inherit;
         }
-        .event-card h3 { margin: 0 0 4px; font-size: 16px; color: var(--portal-heading); }
+        .event-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+        .event-card h3 { margin: 0; font-size: 16px; color: var(--portal-heading); }
+        .count { font-size: 13px; font-weight: 700; color: var(--portal-heading); white-space: nowrap; }
         .meta { color: var(--portal-muted); font-size: 13px; }
         .bar { height: 8px; border-radius: 99px; background: var(--portal-input-bg); margin: 10px 0; overflow: hidden; }
         .bar span { display: block; height: 100%; background: #c9a227; }
         .bar.full span { background: var(--portal-success, #16803c); }
-        .step-line { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin-top: 6px; color: var(--portal-text); }
-        .step-line input { margin-top: 3px; }
+        .step-line { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin-top: 8px; color: var(--portal-text); }
+        .step-line .mark { width: 16px; color: var(--portal-muted); }
+        .step-line.done .step-title { color: var(--portal-muted); text-decoration: line-through; }
         .role-pill {
             display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .3px;
             text-transform: uppercase; padding: 2px 6px; border-radius: 99px;
             background: var(--portal-input-bg); color: var(--portal-heading); margin-left: 6px;
         }
+        .role-apel { background: rgba(0, 150, 136, .2); }
+        .role-legales { background: rgba(47, 109, 176, .2); }
+        .role-concursos { background: rgba(255, 204, 0, .35); }
+        .role-listados { background: rgba(0, 100, 47, .16); }
+        .proc-summary { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 4px; }
+        .step-work {
+            display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start;
+            margin-top: 10px; padding: 12px; border: 1px solid var(--portal-border); border-radius: 10px;
+            background: var(--portal-bg);
+        }
+        .step-work.done { background: var(--portal-surface); }
+        .step-work input[type="checkbox"] { width: 18px; height: 18px; margin: 2px 0 0; }
+        .step-num { font-size: 12px; font-weight: 700; color: var(--portal-muted); }
+        .step-work h4 { margin: 0; font-size: 15px; line-height: 1.35; color: var(--portal-heading); }
+        .step-work.done h4 { color: var(--portal-muted); text-decoration: line-through; }
+        .step-work p { margin: 4px 0 0; font-size: 13px; color: var(--portal-muted); line-height: 1.4; }
+        .who { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+        .who span { font-size: 12px; font-weight: 700; color: var(--portal-muted); }
+        .who select { width: auto; flex: 1; min-width: 0; margin: 0; }
         .config-panel { max-width: 640px; }
         .config-where { margin: 0 0 12px; font-size: 14px; color: var(--portal-text); line-height: 1.5; }
         .step-card { border: 1px solid var(--portal-border); border-radius: 10px; padding: 12px 14px; margin-top: 12px; background: var(--portal-surface); }
@@ -98,11 +124,17 @@
         .row-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
         .modal-overlay { display: none; position: fixed; inset: 0; background: var(--portal-overlay, rgba(0,0,0,.45)); z-index: 60; align-items: flex-start; justify-content: center; padding: 24px 16px; overflow: auto; }
         .modal-overlay.visible { display: flex; }
-        .modal-card { width: 100%; max-width: 720px; background: var(--portal-surface); color: var(--portal-text); border-radius: 12px; border: 1px solid var(--portal-border); padding: 18px; margin: auto; }
-        .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .modal-card {
+            width: 100%; max-width: 720px; background: var(--portal-surface); color: var(--portal-text);
+            border-radius: 12px; border: 1px solid var(--portal-border); padding: 0; margin: auto;
+            display: flex; flex-direction: column; max-height: calc(100vh - 48px); overflow: hidden;
+        }
+        .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0; padding: 14px 18px; border-bottom: 1px solid var(--portal-border); }
+        #modalBody { padding: 16px 18px 8px; overflow: auto; }
+        #modalActions { margin: 0; padding: 12px 18px 16px; border-top: 1px solid var(--portal-border); background: var(--portal-surface); }
         .modal-head h3 { margin: 0; color: var(--portal-heading); }
         .icon-btn { width: 36px; height: 36px; border: none; border-radius: 8px; background: var(--portal-input-bg); color: var(--portal-heading); cursor: pointer; }
-        .modal-error { color: var(--portal-error); font-weight: 700; font-size: 14px; min-height: 1.2em; }
+        .modal-error { color: var(--portal-error); font-weight: 700; font-size: 14px; min-height: 0; margin: 0; padding: 0 18px; }
         .check-step { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--portal-border); }
         .check-step p { margin: 4px 0; font-size: 13px; color: var(--portal-muted); }
         .check-step strong { color: var(--portal-heading); }
@@ -244,6 +276,10 @@
     function roleLabel(role) {
         var labels = (window.PortalAuth && PortalAuth.ROLE_LABELS) || {};
         return labels[role] || role || 'Equipo';
+    }
+    function roleClass(role) {
+        var known = { apel: 1, legales: 1, concursos: 1, listados: 1, admin: 1, usuarios: 1 };
+        return 'role-pill role-' + (known[role] ? role : 'otro');
     }
     function canCheck(step) {
         if (isAdmin()) return true;
@@ -456,7 +492,8 @@
                 var range = eventRange(ev);
                 var tone = p.total && p.done === p.total ? 'done' : (p.done ? 'partial' : '');
                 if (range.start !== range.end) tone += ' range';
-                html += '<span class="chip ' + tone + '" data-open="' + escapeHtml(ev.id) + '" title="' + escapeHtml(formatRange(ev)) + '">' + escapeHtml(ev.subtypeName || ev.title) + ' ' + p.done + '/' + p.total + '</span>';
+                var label = ev.title || ev.subtypeName || 'Procedimiento';
+                html += '<span class="chip ' + tone + '" data-open="' + escapeHtml(ev.id) + '" title="' + escapeHtml(label + ' · ' + formatRange(ev) + ' · ' + (ev.typeName || '') + ' · ' + (ev.subtypeName || '')) + '">' + escapeHtml(label) + ' · ' + p.done + '/' + p.total + '</span>';
             });
             html += '</button>';
         }
@@ -484,12 +521,12 @@
             var p = progress(ev);
             var pct = p.total ? Math.round(p.done * 100 / p.total) : 0;
             html += '<button type="button" class="event-card" data-open="' + escapeHtml(ev.id) + '">';
-            html += '<h3>' + escapeHtml(ev.title) + '</h3>';
+            html += '<div class="event-top"><h3>' + escapeHtml(ev.title) + '</h3><span class="count">' + p.done + ' de ' + p.total + '</span></div>';
             html += '<div class="meta">' + escapeHtml(formatRange(ev)) + ' · ' + escapeHtml(ev.typeName) + ' · ' + escapeHtml(ev.subtypeName) + '</div>';
             html += '<div class="bar' + (p.total && p.done === p.total ? ' full' : '') + '"><span style="width:' + pct + '%"></span></div>';
-            html += '<div class="meta">' + p.done + ' de ' + p.total + ' pasos</div>';
             (ev.steps || []).forEach(function (step) {
-                html += '<div class="step-line"><span>' + (step.done ? '☑' : '☐') + '</span><span>' + escapeHtml(step.title) + '<span class="role-pill">' + escapeHtml(roleLabel(step.role)) + '</span></span></div>';
+                var who = step.assigneeName ? ' · ' + step.assigneeName : '';
+                html += '<div class="step-line' + (step.done ? ' done' : '') + '"><span class="mark">' + (step.done ? '☑' : '☐') + '</span><span><span class="step-title">' + escapeHtml(step.title) + '</span><span class="' + roleClass(step.role) + '">' + escapeHtml(roleLabel(step.role)) + '</span>' + escapeHtml(who) + '</span></div>';
             });
             html += '</button>';
         });
@@ -627,29 +664,36 @@
         } else if (isAdmin()) {
             html += '<label class="field" for="evTitle">Nombre</label><input class="field" id="evTitle" value="' + escapeHtml(ev.title) + '">';
             html += dateFields();
-            html += '<p class="meta">' + escapeHtml(ev.typeName) + ' · ' + escapeHtml(ev.subtypeName) + '</p>';
         } else {
             html += '<p class="meta">' + escapeHtml(formatRange(ev)) + ' · ' + escapeHtml(ev.typeName) + ' · ' + escapeHtml(ev.subtypeName) + '</p>';
+        }
+        if (!creating) {
+            var p = progress(ev);
+            var pct = p.total ? Math.round(p.done * 100 / p.total) : 0;
+            html += '<div class="proc-summary"><span class="type-pill">' + escapeHtml(ev.typeName) + '</span><span class="meta">' + escapeHtml(ev.subtypeName) + '</span><span class="count">' + p.done + ' de ' + p.total + ' pasos</span></div>';
+            html += '<div class="bar' + (p.total && p.done === p.total ? ' full' : '') + '"><span style="width:' + pct + '%"></span></div>';
         }
         if (!steps.length) {
             html += '<p class="meta">Esta variante no tiene pasos. Cargalos en Configuración.</p>';
         }
-        steps.forEach(function (step) {
+        steps.forEach(function (step, index) {
             var people = usersForRole(step.role);
-            html += '<div class="check-step">';
+            html += '<div class="step-work' + (step.done ? ' done' : '') + '">';
             if (!creating) {
                 html += '<input type="checkbox" data-check="' + escapeHtml(step.id) + '"' + (step.done ? ' checked' : '') + (canCheck(step) ? '' : ' disabled') + '>';
+            } else {
+                html += '<span class="step-num">' + (index + 1) + '</span>';
             }
-            html += '<div style="flex:1;min-width:0"><strong>' + escapeHtml(step.title) + '</strong><span class="role-pill">' + escapeHtml(roleLabel(step.role)) + '</span>';
+            html += '<div><h4>' + escapeHtml(step.title) + '<span class="' + roleClass(step.role) + '">' + escapeHtml(roleLabel(step.role)) + '</span></h4>';
             if (step.detail) html += '<p>' + escapeHtml(step.detail) + '</p>';
             if (isAdmin()) {
-                html += '<label class="field">Persona asignada</label><select class="field" data-assign="' + escapeHtml(step.id) + '">';
+                html += '<div class="who"><span>Quién</span><select class="field" data-assign="' + escapeHtml(step.id) + '">';
                 html += '<option value="">Todo el equipo</option>';
                 people.forEach(function (u) {
                     var selected = step.assigneeEmail && step.assigneeEmail === u.email ? ' selected' : '';
                     html += '<option value="' + escapeHtml(u.email) + '"' + selected + '>' + escapeHtml(personName(u)) + '</option>';
                 });
-                html += '</select>';
+                html += '</select></div>';
             } else {
                 html += '<p>Responsable: ' + escapeHtml(step.assigneeName || ('equipo de ' + roleLabel(step.role))) + '</p>';
             }
