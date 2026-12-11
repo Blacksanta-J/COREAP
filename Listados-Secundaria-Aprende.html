@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal COREAP · Listados Secundaria Aprende</title>
+<link rel="icon" href="assets/favicon.png" type="image/png" sizes="32x32">
+<link rel="icon" href="assets/favicon-48.png" type="image/png" sizes="48x48">
+<link rel="shortcut icon" href="assets/favicon.ico">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+    <script src="portal-auth-gate.js?v=20260826-fastpages1"></script>
+<script src="portal-theme.js"></script>
+    <script src="portal-header.js?v=20260825-sess2"></script>
+    <script src="portal-nav.js"></script>
+    <script src="portal-sidebar.js?v=20261211-secaprende1"></script>
+    <script src="portal-footer.js"></script>
+    <link rel="stylesheet" href="portal-theme.css">
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="auth-config.js"></script>
+<script src="users-data.js?v=20260826-fastpages1"></script>
+<script src="auth.js?v=20261211-secaprende1"></script>
+    <script>PortalAuth.ready().then(function(){ PortalAuth.requireAuth({ module: 'listados_secundaria_aprende' }); }).catch(function(){ PortalAuth.requireAuth({ module: 'listados_secundaria_aprende' }); });</script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --bg: var(--portal-bg); --text: var(--portal-text); --card: var(--portal-surface); --heading: var(--portal-heading);
+            --muted: var(--portal-muted); --border: var(--portal-border); --input-bg: var(--portal-input-bg);
+            --btn: var(--portal-topbar-bg); --btn-hover: var(--portal-az-hover); --btn-text: var(--portal-am);
+            --btn-secondary: var(--portal-border); --btn-secondary-hover: var(--portal-cy-light); --btn-secondary-text: var(--portal-text);
+            --success: var(--portal-success); --error: var(--portal-error); --shadow: var(--portal-shadow-md);
+            --overlay: var(--portal-overlay); --toggle-bg: var(--portal-cy-light);
+        }
+        body.portal-tool-body { margin: 0; }
+        .container { width: 100%; max-width: 100%; min-width: 0; text-align: left; box-sizing: border-box; }
+        .header-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+        h2 { margin: 0; color: var(--heading); flex: 1; text-align: left; min-width: 0; }
+        p { color: var(--muted); text-align: left; font-size: 14px; margin-top: 10px;}
+        button.theme-toggle, button.info-close {
+            width: 42px; min-width: 42px; height: 42px; padding: 0; border-radius: 8px; border: none;
+            background: var(--toggle-bg); color: var(--heading); font-size: 18px; line-height: 1; cursor: pointer;
+        }
+        button.theme-toggle:hover, button.info-close:hover { background: var(--btn-secondary-hover); }
+        .label-text { text-align: left; display: block; font-size: 14px; font-weight: bold; margin-top: 15px; color: var(--muted); }
+        input[type="file"] { margin: 10px 0 10px 0; display: block; width: 100%; color: var(--text); background: var(--input-bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; box-sizing: border-box; }
+        button.btn-primary { background-color: var(--btn); color: var(--btn-text); border: none; padding: 12px 20px; font-size: 16px; border-radius: 6px; cursor: pointer; width: 100%; transition: background-color 0.3s; margin-top: 10px;}
+        button.btn-primary:hover { background-color: var(--btn-hover); }
+        button.btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+        #status { margin-top: 15px; font-weight: bold; color: var(--success); white-space: pre-wrap; }
+        .error { color: var(--error) !important; }
+        .stats-grid {
+            display: none; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 10px; margin-top: 16px;
+        }
+        .stats-grid.visible { display: grid; }
+        .stat-card {
+            background: var(--input-bg); border: 1px solid var(--border);
+            border-radius: 8px; padding: 12px 14px;
+        }
+        .stat-card .n { font-size: 22px; font-weight: 700; color: var(--heading); }
+        .stat-card .l { font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+        .map-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+        .map-table th, .map-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+        .map-table th { font-size: 11px; letter-spacing: .3px; text-transform: uppercase; color: var(--muted); }
+        .preview-wrap { display: none; margin-top: 16px; overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+        .preview-wrap.visible { display: block; }
+        .preview-wrap table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .preview-wrap th, .preview-wrap td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+        .preview-wrap th { background: var(--input-bg); color: var(--heading); }
+        .note-box {
+            margin-top: 8px; padding: 12px 14px; border-radius: 8px;
+            background: var(--input-bg); border: 1px solid var(--border);
+            font-size: 14px; color: var(--text); line-height: 1.55;
+        }
+        .modal-overlay { display: none; position: fixed; inset: 0; background: var(--overlay); align-items: center; justify-content: center; z-index: 50; padding: 16px; overflow-y: auto;}
+        .modal-overlay.visible { display: flex; }
+        .modal { background: var(--card); border-radius: 10px; padding: 24px; width: 100%; max-width: 640px; box-shadow: var(--shadow); text-align: left; border: 1px solid var(--border); margin: auto; }
+        .modal h3 { margin: 0 0 10px 0; color: var(--heading); font-size: 18px;}
+        .info-modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px;}
+        .info-content { font-size: 14px; color: var(--text); line-height: 1.5; max-height: 70vh; overflow-y: auto; padding-right: 10px;}
+        .info-content li { margin-bottom: 8px; }
+        .info-content strong { color: var(--heading); }
+        .header-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    </style>
+<link rel="stylesheet" href="portal-obelisco.css"></head>
+<body class="portal-tool-body">
+
+<div class="page-shell portal-tool-body">
+<header id="portal-header"></header>
+
+<div class="layout">
+<aside id="portal-sidebar"></aside>
+<div class="content portal-tool-content">
+<main class="portal-tool-main">
+<div class="page-intro" style="margin-bottom:20px;background:var(--portal-surface);border:1px solid var(--portal-border);border-radius:10px;padding:18px 20px;box-shadow:var(--portal-shadow);">
+    <h1 style="font-size:26px;margin:0 0 6px;color:var(--portal-heading);font-family:'Archivo','Open Sans',system-ui,sans-serif;">Listados Secundaria Aprende</h1>
+    <p style="margin:0;color:var(--portal-muted);font-size:14px;line-height:1.6;">Cruzá un Excel que trae solo DNI y cargo con el listado de titulares. El resultado queda en el formato de ese listado.</p>
+</div>
+
+<div class="portal-tool-panel container">
+    <div class="header-row">
+        <h2>Secundaria Aprende</h2>
+        <div class="header-actions">
+            <button type="button" class="theme-toggle" id="infoOpen" title="Cómo funciona" aria-label="Cómo funciona">ℹ</button>
+        </div>
+    </div>
+
+    <label class="label-text" for="fileClaves">DNI y cargo</label>
+    <input type="file" id="fileClaves" accept=".csv, .xls, .xlsx" />
+    <p style="margin:4px 0 0;font-size:13px;">El primer archivo alcanza con dos columnas. El resto, si viene, no se usa.</p>
+    <table class="map-table">
+        <thead><tr><th>Columna del Excel</th><th>Se cruza con</th></tr></thead>
+        <tbody>
+            <tr><td>DNI</td><td>DNI / Documento del listado de titulares</td></tr>
+            <tr><td>CARGO</td><td>Codigo de Cargo del listado de titulares</td></tr>
+        </tbody>
+    </table>
+
+    <label class="label-text" for="fileTitulares">Listado de titulares</label>
+    <input type="file" id="fileTitulares" accept=".csv, .xls, .xlsx" />
+    <div class="note-box">
+        Se buscan en el listado de titulares los registros cuyo DNI y código de cargo están en el Excel de DNI y cargo. El archivo de salida usa las columnas del listado de titulares y solo esas filas. Si un DNI y cargo no está, se agrega una fila: se copian DNI y cargo, y el resto de las columnas queda en 1.
+    </div>
+    <button class="btn-primary" id="btnCruzar" type="button">Cruzar y descargar</button>
+    <div id="status"></div>
+    <div class="stats-grid" id="statsGrid"></div>
+    <div class="preview-wrap" id="previewWrap"></div>
+</div>
+</main>
+</div>
+</div>
+
+<div class="portal-footer" id="portal-footer"></div>
+</div>
+
+<div id="infoOverlay" class="modal-overlay">
+    <div class="modal">
+        <div class="info-modal-head">
+            <h3 style="margin: 0;">Cómo funciona Secundaria Aprende</h3>
+            <button type="button" class="info-close" id="infoClose">✕</button>
+        </div>
+        <div class="info-content">
+            <ul>
+                <li><strong>Primer archivo:</strong> Excel, CSV o XLS con DNI y CARGO. No hace falta Área, turno, horas ni establecimiento.</li>
+                <li><strong>Segundo archivo:</strong> listado de titulares. Tiene que traer DNI (o Documento) y código de cargo.</li>
+                <li><strong>Cruce:</strong> DNI y cargo. No importan puntos, espacios ni ceros a la izquierda. 1599 y 1599.0 cuentan como el mismo cargo. La columna CARGO del primer archivo se compara con el código de cargo de los titulares.</li>
+                <li><strong>Salida:</strong> un Excel, hoja <em>Titulares</em>, con las mismas columnas del listado de titulares y solo las filas que están en el Excel de DNI y cargo.</li>
+                <li><strong>Si no está:</strong> se agrega una fila. DNI y cargo se copian del primer archivo; el resto de las columnas queda en 1.</li>
+                <li><strong>Repetidos:</strong> si el listado de titulares tiene varias filas con el mismo DNI y cargo, se conservan todas. En el primer archivo, el mismo par genera un solo registro nuevo.</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var DNI_ALIASES = ['DOCUMENTO', 'NRO DOCUMENTO', 'NRO DE DOCUMENTO', 'NUMERO DOCUMENTO', 'NUMERO DE DOCUMENTO', 'DNI', 'NDOC', 'DOCUMENTO DESIGNADO'];
+    var CARGO_ALIASES = ['CODIGO DE CARGO', 'CODIGO CARGO', 'COD DE CARGO', 'COD CARGO', 'ID CARGO', 'CODIGO DEL CARGO', 'CARGO'];
+
+    var infoOpen = document.getElementById('infoOpen');
+    var infoClose = document.getElementById('infoClose');
+    var infoOverlay = document.getElementById('infoOverlay');
+    if (infoOpen) infoOpen.addEventListener('click', function () { infoOverlay.classList.add('visible'); });
+    if (infoClose) infoClose.addEventListener('click', function () { infoOverlay.classList.remove('visible'); });
+    if (infoOverlay) infoOverlay.addEventListener('click', function (e) {
+        if (e.target === infoOverlay) infoOverlay.classList.remove('visible');
+    });
+
+    function normalizeHeader(s) {
+        return String(s == null ? '' : s)
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .toUpperCase()
+            .replace(/[._]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function findColumnIndex(headers, aliases, used) {
+        var norms = headers.map(normalizeHeader);
+        for (var a = 0; a < aliases.length; a++) {
+            var want = normalizeHeader(aliases[a]);
+            for (var i = 0; i < norms.length; i++) {
+                if (used[i]) continue;
+                if (norms[i] === want) return i;
+            }
+        }
+        return -1;
+    }
+
+    function rowHasData(row) {
+        if (!row) return false;
+        for (var i = 0; i < row.length; i++) {
+            if (String(row[i] == null ? '' : row[i]).trim() !== '') return true;
+        }
+        return false;
+    }
+
+    function readFileToWorkbook(file) {
+        return new Promise(function (resolve, reject) {
+            var reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    var data = new Uint8Array(e.target.result);
+                    var name = String(file.name || '').toLowerCase();
+                    if (name.endsWith('.csv') || name.endsWith('.txt')) {
+                        var text = new TextDecoder('utf-8').decode(data).replace(/^\uFEFF/, '');
+                        var first = (text.split(/\r?\n/)[0] || '');
+                        var commas = (first.match(/,/g) || []).length;
+                        var semis = (first.match(/;/g) || []).length;
+                        var csvOpts = { type: 'string', cellDates: true };
+                        if (semis > commas) csvOpts.FS = ';';
+                        resolve(XLSX.read(text, csvOpts));
+                        return;
+                    }
+                    resolve(XLSX.read(data, { type: 'array', cellDates: true }));
+                } catch (err) { reject(err); }
+            };
+            reader.onerror = function () { reject(new Error('No se pudo leer ' + file.name)); };
+            reader.readAsArrayBuffer(file);
+        });
+    }
+
+    function cell(row, i) {
+        return i >= 0 && row ? row[i] : '';
+    }
+
+    function normalizeDoc(v) {
+        if (v == null || v === '') return '';
+        if (typeof v === 'number' && isFinite(v)) {
+            if (v === 0) return '';
+            return String(Math.round(v));
+        }
+        var s = String(v).trim();
+        if (!s) return '';
+        var compact = s.replace(/\s/g, '').replace(',', '.');
+        if (/^\d+\.0+$/.test(compact)) s = compact.replace(/\.0+$/, '');
+        var digits = s.replace(/\D/g, '').replace(/^0+/, '');
+        return digits;
+    }
+
+    function normalizeCargo(v) {
+        if (v == null || v === '') return '';
+        if (typeof v === 'number' && isFinite(v)) {
+            if (v === 0) return '';
+            return String(Math.round(v));
+        }
+        var s = String(v).trim();
+        if (!s) return '';
+        var compact = s.replace(/\s/g, '').replace(',', '.');
+        if (/^-?\d+(\.0+)?$/.test(compact)) {
+            var n = parseInt(compact, 10);
+            return n === 0 ? '' : String(n);
+        }
+        return normalizeHeader(s);
+    }
+
+    function matchKey(dni, cargo) {
+        if (!dni || !cargo) return '';
+        return dni + '|' + cargo;
+    }
+
+    function sheetRows(worksheet) {
+        return XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '', raw: true });
+    }
+
+    function locateKeyHeader(aoa) {
+        var best = { index: 0, score: -1, dni: -1, cargo: -1, headers: [] };
+        var limit = Math.min(30, aoa.length);
+        for (var i = 0; i < limit; i++) {
+            var headers = (aoa[i] || []).map(function (h) { return h == null ? '' : h; });
+            var dni = findColumnIndex(headers, DNI_ALIASES, {});
+            var used = {};
+            if (dni >= 0) used[dni] = true;
+            var cargo = findColumnIndex(headers, CARGO_ALIASES, used);
+            var score = (dni >= 0 ? 1 : 0) + (cargo >= 0 ? 1 : 0);
+            if (score > best.score) {
+                best = { index: i, score: score, dni: dni, cargo: cargo, headers: headers };
+            }
+        }
+        return best;
+    }
+
+    function rowToWidth(row, width) {
+        var out = [];
+        for (var i = 0; i < width; i++) {
+            out.push(row && row[i] != null ? row[i] : '');
+        }
+        return out;
+    }
+
+    function extractClaves(workbook) {
+        var byKey = Object.create(null);
+        var order = [];
+        var leidas = 0;
+        var sinClave = 0;
+        var hojas = 0;
+        var best = null;
+        (workbook.SheetNames || []).forEach(function (sheetName) {
+            var worksheet = workbook.Sheets[sheetName];
+            if (!worksheet) return;
+            var aoa = sheetRows(worksheet);
+            if (!aoa.length) return;
+            var found = locateKeyHeader(aoa);
+            if (!best || found.score > best.score) best = found;
+            if (found.score < 2) return;
+            hojas += 1;
+            for (var i = found.index + 1; i < aoa.length; i++) {
+                var row = aoa[i] || [];
+                if (!rowHasData(row)) continue;
+                leidas += 1;
+                var dni = normalizeDoc(cell(row, found.dni));
+                var cargo = normalizeCargo(cell(row, found.cargo));
+                var key = matchKey(dni, cargo);
+                if (!key) {
+                    sinClave += 1;
+                    continue;
+                }
+                if (byKey[key]) continue;
+                byKey[key] = { dni: cell(row, found.dni), cargo: cell(row, found.cargo) };
+                order.push(key);
+            }
+        });
+        var missing = [];
+        if (!hojas) {
+            if (!best || best.dni < 0) missing.push('DNI');
+            if (!best || best.cargo < 0) missing.push('CARGO');
+        }
+        return { byKey: byKey, order: order, leidas: leidas, sinClave: sinClave, hojas: hojas, missing: missing };
+    }
+
+    function extractTitulares(workbook) {
+        var blocks = [];
+        var best = null;
+        (workbook.SheetNames || []).forEach(function (sheetName) {
+            var worksheet = workbook.Sheets[sheetName];
+            if (!worksheet) return;
+            var aoa = sheetRows(worksheet);
+            if (!aoa.length) return;
+            var found = locateKeyHeader(aoa);
+            if (!best || found.score > best.score) best = found;
+            if (found.score < 2) return;
+            var rows = [];
+            for (var i = found.index + 1; i < aoa.length; i++) {
+                if (!rowHasData(aoa[i])) continue;
+                rows.push(rowToWidth(aoa[i], found.headers.length));
+            }
+            blocks.push({
+                headers: found.headers,
+                dni: found.dni,
+                cargo: found.cargo,
+                rows: rows
+            });
+        });
+        if (!blocks.length) {
+            var missing = [];
+            if (!best || best.dni < 0) missing.push('DNI / Documento');
+            if (!best || best.cargo < 0) missing.push('Codigo de Cargo');
+            return { headers: [], rows: [], hojas: 0, dni: -1, cargo: -1, missing: missing };
+        }
+        var base = blocks[0];
+        var baseNorm = base.headers.map(normalizeHeader);
+        var rows = base.rows.slice();
+        for (var b = 1; b < blocks.length; b++) {
+            var other = blocks[b];
+            var otherNorm = other.headers.map(normalizeHeader);
+            var map = [];
+            for (var c = 0; c < base.headers.length; c++) {
+                map.push(baseNorm[c] ? otherNorm.indexOf(baseNorm[c]) : -1);
+            }
+            other.rows.forEach(function (row) {
+                var aligned = [];
+                for (var k = 0; k < map.length; k++) {
+                    aligned.push(map[k] >= 0 && row[map[k]] != null ? row[map[k]] : '');
+                }
+                rows.push(aligned);
+            });
+        }
+        return {
+            headers: base.headers,
+            rows: rows,
+            hojas: blocks.length,
+            dni: base.dni,
+            cargo: base.cargo,
+            missing: []
+        };
+    }
+
+    function cruzar(claves, titulares) {
+        var coinciden = [];
+        var seen = Object.create(null);
+        var titularesSinClave = 0;
+        titulares.rows.forEach(function (row) {
+            var key = matchKey(normalizeDoc(cell(row, titulares.dni)), normalizeCargo(cell(row, titulares.cargo)));
+            if (!key) {
+                titularesSinClave += 1;
+                return;
+            }
+            if (!claves.byKey[key]) return;
+            coinciden.push(rowToWidth(row, titulares.headers.length));
+            seen[key] = true;
+        });
+        var generados = [];
+        claves.order.forEach(function (key) {
+            if (seen[key]) return;
+            var src = claves.byKey[key];
+            var row = titulares.headers.map(function () { return 1; });
+            row[titulares.dni] = src.dni === '' || src.dni == null ? 1 : src.dni;
+            row[titulares.cargo] = src.cargo === '' || src.cargo == null ? 1 : src.cargo;
+            generados.push(row);
+        });
+        return {
+            rows: coinciden.concat(generados),
+            coinciden: coinciden.length,
+            generados: generados.length,
+            claves: claves.order.length,
+            sinClave: claves.sinClave,
+            titularesSinClave: titularesSinClave
+        };
+    }
+
+    function sheetTitulares(headers, dataRows, keyIndexes) {
+        var aoa = [headers.slice()].concat(dataRows.map(function (row) {
+            return rowToWidth(row, headers.length);
+        }));
+        var ws = XLSX.utils.aoa_to_sheet(aoa);
+        (keyIndexes || []).forEach(function (colIdx) {
+            if (colIdx < 0) return;
+            for (var r = 1; r < aoa.length; r++) {
+                var addr = XLSX.utils.encode_cell({ r: r, c: colIdx });
+                var c = ws[addr];
+                if (!c || c.v === '' || c.v == null || typeof c.v !== 'number') continue;
+                c.t = 'n';
+                c.z = Number.isInteger(c.v) ? '0' : '0.##';
+                delete c.w;
+            }
+        });
+        ws['!cols'] = headers.map(function (h) {
+            return { wch: Math.max(12, String(h == null ? '' : h).length + 2) };
+        });
+        return ws;
+    }
+
+    function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+    function nombreSalida() {
+        var d = new Date();
+        return 'Titulares_secundaria_aprende_' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate())
+            + '_' + pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds()) + '.xlsx';
+    }
+
+    function setStatus(msg, isError) {
+        var el = document.getElementById('status');
+        el.className = isError ? 'error' : '';
+        el.innerText = msg;
+    }
+
+    function escapeHtml(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    function renderStats(s) {
+        var grid = document.getElementById('statsGrid');
+        var items = [
+            { n: s.claves, l: 'DNI + cargo' },
+            { n: s.titulares, l: 'Filas de titulares' },
+            { n: s.coinciden, l: 'Coincidieron' },
+            { n: s.generados, l: 'Agregados en 1' },
+            { n: s.salida, l: 'Filas de salida' }
+        ];
+        grid.innerHTML = items.map(function (it) {
+            return '<div class="stat-card"><div class="n">' + it.n + '</div><div class="l">' + it.l + '</div></div>';
+        }).join('');
+        grid.classList.add('visible');
+    }
+
+    function renderPreview(headers, rows) {
+        var wrap = document.getElementById('previewWrap');
+        var sample = rows.slice(0, 12);
+        var html = '<table><thead><tr>' + headers.map(function (h) {
+            return '<th>' + escapeHtml(h) + '</th>';
+        }).join('') + '</tr></thead><tbody>';
+        sample.forEach(function (row) {
+            html += '<tr>' + rowToWidth(row, headers.length).map(function (cellValue) {
+                return '<td>' + escapeHtml(cellValue) + '</td>';
+            }).join('') + '</tr>';
+        });
+        html += '</tbody></table>';
+        wrap.innerHTML = html;
+        wrap.classList.add('visible');
+    }
+
+    document.getElementById('btnCruzar').addEventListener('click', function () {
+        var fileClaves = document.getElementById('fileClaves').files[0];
+        var fileTit = document.getElementById('fileTitulares').files[0];
+        var btn = document.getElementById('btnCruzar');
+        document.getElementById('statsGrid').classList.remove('visible');
+        document.getElementById('previewWrap').classList.remove('visible');
+
+        if (!fileClaves || !fileTit) {
+            setStatus('Seleccioná los dos archivos: el Excel de DNI y cargo, y el listado de titulares.', true);
+            return;
+        }
+        if (typeof XLSX === 'undefined') {
+            setStatus('No se pudo cargar la librería de Excel.', true);
+            return;
+        }
+
+        btn.disabled = true;
+        setStatus('Procesando…');
+
+        Promise.all([readFileToWorkbook(fileClaves), readFileToWorkbook(fileTit)])
+            .then(function (wbs) {
+                var claves = extractClaves(wbs[0]);
+                if (!claves.hojas) {
+                    var falta = claves.missing && claves.missing.length
+                        ? ' Faltan: ' + claves.missing.join(', ') + '.'
+                        : '';
+                    throw new Error('En el primer archivo no encontré las columnas DNI y CARGO.' + falta);
+                }
+                if (!claves.order.length) throw new Error('El Excel de DNI y cargo no tiene filas para cruzar.');
+
+                var titulares = extractTitulares(wbs[1]);
+                if (!titulares.hojas) {
+                    var faltaTit = titulares.missing && titulares.missing.length
+                        ? ' Faltan: ' + titulares.missing.join(', ') + '.'
+                        : '';
+                    throw new Error('En el listado de titulares no encontré las columnas DNI y Codigo de Cargo.' + faltaTit);
+                }
+
+                var cruce = cruzar(claves, titulares);
+                if (!cruce.rows.length) {
+                    throw new Error('No quedó ninguna fila. Revisá que el primer archivo tenga DNI y cargo.');
+                }
+
+                var wbOut = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(
+                    wbOut,
+                    sheetTitulares(titulares.headers, cruce.rows, [titulares.dni, titulares.cargo]),
+                    'Titulares'
+                );
+                var nombre = nombreSalida();
+                XLSX.writeFile(wbOut, nombre);
+
+                var stats = {
+                    claves: cruce.claves,
+                    titulares: titulares.rows.length,
+                    coinciden: cruce.coinciden,
+                    generados: cruce.generados,
+                    salida: cruce.rows.length
+                };
+                renderStats(stats);
+                renderPreview(titulares.headers, cruce.rows);
+
+                if (window.PortalAuth && typeof PortalAuth.logProcessRun === 'function') {
+                    PortalAuth.logProcessRun({
+                        module: 'listados_secundaria_aprende',
+                        moduleLabel: 'Listados Secundaria Aprende',
+                        procesador: 'secundaria_aprende',
+                        procesadorLabel: 'Secundaria Aprende',
+                        archivoOrigen: (fileClaves.name || '') + ' + ' + (fileTit.name || ''),
+                        archivoSalida: nombre,
+                        filas: cruce.rows.length,
+                        detalle: 'Claves ' + cruce.claves
+                            + ' · coincidieron ' + cruce.coinciden
+                            + ' · agregados ' + cruce.generados,
+                        extras: stats
+                    });
+                }
+
+                setStatus(
+                    'Listado de titulares listo. Archivo: "' + nombre + '"\n'
+                    + 'Coincidieron: ' + cruce.coinciden + ' fila(s).\n'
+                    + 'Agregados (resto de columnas en 1): ' + cruce.generados + ' registro(s).'
+                    + (cruce.sinClave ? '\nFilas del primer archivo sin DNI o cargo: ' + cruce.sinClave + '.' : '')
+                    + (cruce.titularesSinClave ? '\nFilas de titulares sin DNI o código de cargo, no cruzadas: ' + cruce.titularesSinClave + '.' : '')
+                );
+            })
+            .catch(function (err) {
+                console.error(err);
+                setStatus((err && err.message) || 'Error al cruzar.', true);
+            })
+            .then(function () {
+                btn.disabled = false;
+            });
+    });
+
+    PortalAuth.ready().then(function () {
+        var user = PortalAuth.currentUser();
+        if (window.PortalHeader && typeof PortalHeader.fillUserMenu === 'function' && user) {
+            PortalHeader.fillUserMenu(user);
+        }
+    });
+})();
+</script>
+</body>
+</html>
