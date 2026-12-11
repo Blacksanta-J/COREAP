@@ -40,6 +40,7 @@
       + '<span class="user-menu-email" id="userEmail"></span>'
       + '<span class="role-pill" id="userRole"></span>'
       + '</div>'
+      + '<div id="roleSwitcher" class="role-switcher" hidden></div>'
       + '<div class="user-menu-actions">'
       + '<button type="button" class="user-menu-action" id="themeToggle" role="menuitem" title="Cambiar tema" aria-label="Cambiar tema">'
       + '<span class="user-menu-action-icon" aria-hidden="true">🌙</span>'
@@ -98,6 +99,52 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') setMenuOpen(menu, toggle, false);
     });
+    menu.addEventListener('click', function (e) {
+      var btn = e.target.closest && e.target.closest('[data-preview-role]');
+      if (!btn || !global.PortalAuth || typeof PortalAuth.setRolePreview !== 'function') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (PortalAuth.setRolePreview(btn.getAttribute('data-preview-role'))) location.reload();
+    });
+  }
+
+  function renderRoleSwitcher() {
+    var box = document.getElementById('roleSwitcher');
+    if (!box || !global.PortalAuth || typeof PortalAuth.accountUser !== 'function') return;
+    var account = PortalAuth.accountUser();
+    if (!account || !PortalAuth.isAdminUser(account)) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    var viewing = PortalAuth.previewRole ? PortalAuth.previewRole() : '';
+    var order = PortalAuth.ROLE_ORDER || [];
+    var html = '<p class="role-switch-label">Ver el portal como</p><div class="role-switch-list">';
+    order.forEach(function (role) {
+      var active = viewing ? role === viewing : role === 'admin';
+      html += '<button type="button" class="role-switch' + (active ? ' active' : '') + '" data-preview-role="' + role + '">' + PortalAuth.roleLabel(role) + '</button>';
+    });
+    html += '</div>';
+    if (viewing) html += '<p class="role-switch-note">Tu cuenta sigue siendo Admin.</p>';
+    box.innerHTML = html;
+    box.hidden = false;
+  }
+
+  function syncPreviewBar() {
+    var existing = document.getElementById('rolePreviewBar');
+    var viewing = global.PortalAuth && PortalAuth.previewRole ? PortalAuth.previewRole() : '';
+    if (!viewing) {
+      if (existing) existing.parentNode.removeChild(existing);
+      return;
+    }
+    if (!existing) {
+      existing = document.createElement('div');
+      existing.id = 'rolePreviewBar';
+      var header = document.getElementById('portal-header');
+      if (header && header.parentNode) header.parentNode.insertBefore(existing, header.nextSibling);
+      else document.body.insertBefore(existing, document.body.firstChild);
+    }
+    existing.textContent = 'Estás viendo el portal como ' + PortalAuth.roleLabel(viewing) + '. Tu cuenta sigue siendo Admin.';
   }
 
   function fillUserMenu(user) {
@@ -116,12 +163,19 @@
     if (nameEl) nameEl.textContent = displayName;
     if (emailEl) emailEl.textContent = user.email || '';
     if (roleEl) {
-      roleEl.textContent = global.PortalAuth && PortalAuth.rolesLabel
-        ? PortalAuth.rolesLabel(user)
-        : (global.PortalAuth && PortalAuth.roleLabel
-          ? PortalAuth.roleLabel(user.role)
-          : (user.role || ''));
+      var viewing = global.PortalAuth && PortalAuth.previewRole ? PortalAuth.previewRole() : '';
+      if (viewing && PortalAuth.roleLabel) {
+        roleEl.textContent = PortalAuth.roleLabel(viewing) + ' · vista';
+      } else {
+        roleEl.textContent = global.PortalAuth && PortalAuth.rolesLabel
+          ? PortalAuth.rolesLabel(user)
+          : (global.PortalAuth && PortalAuth.roleLabel
+            ? PortalAuth.roleLabel(user.role)
+            : (user.role || ''));
+      }
     }
+    renderRoleSwitcher();
+    syncPreviewBar();
 
     if (logoutBtn && logoutBtn.dataset.bound !== '1') {
       logoutBtn.dataset.bound = '1';

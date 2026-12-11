@@ -33,6 +33,7 @@ Each page is fully self-contained: CSS lives in inline `<style>` blocks and JS i
 - An Admin can change which modules each role sees from **Permisos de roles** (`admin-roles.html`). The matrix is stored in `localStorage` and in Firestore `config/role_permissions` (requires published rules). Admin modules (Usuarios, Permisos de roles, Log) stay locked to Admin.
 - Manuales = Acto Público, Clasificación, Estatuto, Cronograma.
 - Seed admin: `jonathanalejandro.perez@bue.edu.ar` / DNI `00000000` (DNI is for the user registry; change from Usuarios panel).
+- An Admin can preview the portal as another role from the user menu (**Ver el portal como**). The choice is stored in `portal-role-preview-v1` and only changes what that browser shows; the account stays Admin and logout clears the preview.
 - User store and session live in browser storage (`localStorage` / `sessionStorage`) — suitable for an internal static portal; not a hardened server-side auth system.
 
 ## Cursor Cloud specific instructions

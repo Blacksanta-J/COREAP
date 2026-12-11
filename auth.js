@@ -8,6 +8,7 @@
 
   var STORAGE_USERS = 'portal-users-v2';
   var STORAGE_SESSION = 'portal-session-v1';
+  var STORAGE_ROLE_PREVIEW = 'portal-role-preview-v1';
   var ALLOWED_DOMAIN = 'bue.edu.ar';
 
   var _firebaseAppReady = false;
@@ -1183,9 +1184,23 @@
   function clearSession() {
     try { localStorage.removeItem(STORAGE_SESSION); } catch (e) {}
     try { sessionStorage.removeItem(STORAGE_SESSION); } catch (e) {}
+    clearRolePreview();
   }
 
-  function currentUser() {
+  function readRolePreview() {
+    try {
+      return localStorage.getItem(STORAGE_ROLE_PREVIEW) || sessionStorage.getItem(STORAGE_ROLE_PREVIEW) || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function clearRolePreview() {
+    try { localStorage.removeItem(STORAGE_ROLE_PREVIEW); } catch (e) {}
+    try { sessionStorage.removeItem(STORAGE_ROLE_PREVIEW); } catch (e2) {}
+  }
+
+  function accountUser() {
     var session = getSession();
     if (!session || !session.email) return null;
     ensureSeedLocal();
@@ -1223,6 +1238,48 @@
       dni: user.dni,
       picture: session.picture || '',
       provider: session.provider || 'local'
+    };
+  }
+
+  function previewRole() {
+    var account = accountUser();
+    if (!account || !isAdminUser(account)) return '';
+    var role = readRolePreview();
+    if (!role || role === ROLES.admin || !ROLE_LABELS[role]) return '';
+    return role;
+  }
+
+  function setRolePreview(role) {
+    if (!isAdminUser(accountUser())) return false;
+    role = String(role || '');
+    if (!role || role === ROLES.admin) {
+      clearRolePreview();
+      return true;
+    }
+    if (!ROLE_LABELS[role]) return false;
+    try { localStorage.setItem(STORAGE_ROLE_PREVIEW, role); } catch (e) {}
+    try { sessionStorage.setItem(STORAGE_ROLE_PREVIEW, role); } catch (e2) {}
+    return true;
+  }
+
+  function currentUser() {
+    var account = accountUser();
+    if (!account) return null;
+    var role = previewRole();
+    if (!role) return account;
+    return {
+      id: account.id,
+      email: account.email,
+      role: role,
+      roles: [role],
+      nombre: account.nombre,
+      apellido: account.apellido || '',
+      fechaNacimiento: account.fechaNacimiento || '',
+      reparticion: account.reparticion || '',
+      dni: account.dni,
+      picture: account.picture || '',
+      provider: account.provider || 'local',
+      previewRole: role
     };
   }
 
@@ -2280,6 +2337,9 @@
     exportUsersDataJs: exportUsersDataJs,
     findUserByEmail: findUserByEmail,
     currentUser: currentUser,
+    accountUser: accountUser,
+    previewRole: previewRole,
+    setRolePreview: setRolePreview,
     login: login,
     loginWithGoogleIdToken: loginWithGoogleIdToken,
     loginWithGoogleProfile: loginWithGoogleProfile,
