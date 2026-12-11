@@ -323,6 +323,69 @@ body {
   text-transform: uppercase;
 }
 
+.role-switcher {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, .1);
+}
+
+.role-switcher[hidden] {
+  display: none !important;
+}
+
+.role-switch-label,
+.role-switch-note {
+  margin: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .3px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .55);
+}
+
+.role-switch-note {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.role-switch-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.role-switch {
+  border: 1px solid rgba(255, 255, 255, .18);
+  background: rgba(255, 255, 255, .06);
+  color: #fff;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.role-switch.active {
+  background: var(--portal-am);
+  color: var(--portal-topbar-bg);
+  border-color: var(--portal-am);
+}
+
+#rolePreviewBar {
+  background: var(--portal-am);
+  color: var(--portal-topbar-bg);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  padding: 8px 16px;
+  line-height: 1.4;
+}
+
 .user-menu-actions {
   display: flex;
   flex-direction: column;
