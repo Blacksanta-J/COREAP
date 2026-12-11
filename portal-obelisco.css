@@ -216,7 +216,7 @@ p, .card-desc, .page-intro p, .hero-lead, .desc, .lead {
 }
 
 .portal-tool-panel button.btn-primary,
-.portal-tool-panel button:not(.theme-toggle):not(.info-close):not(.processor-tabs button):not(.user-menu-action):not(.user-menu-toggle),
+.portal-tool-panel button:not(.theme-toggle):not(.info-close):not(.processor-tabs button):not(.user-menu-action):not(.user-menu-toggle):not(.btn-proc):not(.cal-day):not(.pick):not(.event-card):not(.icon-btn),
 .btn-primary {
   background: var(--ob-primary);
   color: var(--ob-accent);

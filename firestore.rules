@@ -82,12 +82,45 @@ service cloud.firestore {
       );
     }
 
+    function hasProcedimientosRole() {
+      let data = userData();
+      return data.role == 'admin'
+        || data.role == 'apel'
+        || data.role == 'concursos'
+        || data.role == 'listados'
+        || data.role == 'legales'
+        || (data.roles is list && (
+          'admin' in data.roles
+          || 'apel' in data.roles
+          || 'concursos' in data.roles
+          || 'listados' in data.roles
+          || 'legales' in data.roles
+        ));
+    }
+
+    function canProcedimientos() {
+      return isSeedAdmin() || (
+        isBue()
+        && exists(userDocPath(authEmail()))
+        && userData().active != false
+        && hasProcedimientosRole()
+      );
+    }
+
     /* Cargas mensuales de Vacantes Provisorias */
     match /vacantes_provisorias_cargas/{cargaId} {
       allow read, create, update, delete: if canVacantes();
     }
     match /vacantes_provisorias_chunks/{chunkId} {
       allow read, create, update, delete: if canVacantes();
+    }
+
+    /* Guía de procedimientos: el catálogo vive en config/procedimientos_catalog.
+       Los eventos los crea Admin; el equipo marca sus pasos. */
+    match /procedimientos_eventos/{eventId} {
+      allow read: if canProcedimientos();
+      allow create, delete: if isAdmin() || isSeedAdmin();
+      allow update: if canProcedimientos();
     }
 
     /* Log de ejecuciones de procesadores: escritura autenticada @bue; lectura solo admin */
