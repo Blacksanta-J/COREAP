@@ -168,6 +168,23 @@
         editingId: ''
     };
 
+    function concursoSteps(id, name) {
+        if (id === 'traslado') {
+            return [
+                { id: 'traslado-listado', role: 'apel', title: 'Armar el listado para subir a acto público en traslado', detail: 'APEL arma el listado que se sube al acto público de traslado.' },
+                { id: 'traslado-vacantes', role: 'apel', title: 'Armar las vacantes para subir a traslado', detail: 'APEL arma las vacantes de este traslado.' },
+                { id: 'traslado-nota', role: 'legales', title: 'Sacar la nota del comunicado', detail: 'Expedientes / Legales redacta la nota que se usa como comunicado de este traslado.' },
+                { id: 'traslado-movimientos', role: 'concursos', title: 'Cargar los movimientos', detail: 'Concursos carga los movimientos cuando el listado, las vacantes y la nota están listos.' }
+            ];
+        }
+        var n = String(name || '').toLowerCase();
+        return [
+            { id: id + '-listado', role: 'apel', title: 'Armar el listado para subir a acto público en ' + n, detail: 'APEL arma el listado que se sube al acto público de ' + n + '.' },
+            { id: id + '-vacantes', role: 'apel', title: 'Armar las vacantes para subir a ' + n, detail: 'APEL arma las vacantes de ' + n + '.' },
+            { id: id + '-nota', role: 'legales', title: 'Sacar la nota del comunicado', detail: 'Expedientes / Legales redacta la nota que se usa como comunicado de ' + n + '.' },
+            { id: id + '-movimientos', role: 'concursos', title: 'Cargar los movimientos', detail: 'Concursos carga los movimientos cuando el listado, las vacantes y la nota están listos.' }
+        ];
+    }
     function defaultCatalog() {
         return {
             types: [
@@ -175,24 +192,30 @@
                     id: 'concurso',
                     name: 'Concurso',
                     subtypes: [
-                        {
-                            id: 'traslado',
-                            name: 'Traslado',
-                            steps: [
-                                { id: 'traslado-listado', role: 'apel', title: 'Armar el listado para subir a acto público en traslado', detail: 'APEL arma el listado que se sube al acto público de traslado.' },
-                                { id: 'traslado-vacantes', role: 'apel', title: 'Armar las vacantes para subir a traslado', detail: 'APEL arma las vacantes de este traslado.' },
-                                { id: 'traslado-nota', role: 'legales', title: 'Sacar la nota del comunicado', detail: 'Expedientes / Legales redacta la nota que se usa como comunicado de este traslado.' },
-                                { id: 'traslado-movimientos', role: 'concursos', title: 'Cargar los movimientos', detail: 'Concursos carga los movimientos cuando el listado, las vacantes y la nota están listos.' }
-                            ]
-                        },
-                        { id: 'acumulacion', name: 'Acumulación', steps: [] },
-                        { id: 'ingreso', name: 'Ingreso', steps: [] },
-                        { id: 'secundaria-aprende', name: 'Secundaria Aprende', steps: [] }
+                        { id: 'traslado', name: 'Traslado', steps: concursoSteps('traslado', 'Traslado') },
+                        { id: 'acumulacion', name: 'Acumulación', steps: concursoSteps('acumulacion', 'Acumulación') },
+                        { id: 'ingreso', name: 'Ingreso', steps: concursoSteps('ingreso', 'Ingreso') },
+                        { id: 'secundaria-aprende', name: 'Secundaria Aprende', steps: concursoSteps('secundaria-aprende', 'Secundaria Aprende') }
                     ]
                 },
                 { id: 'listado', name: 'Listado', subtypes: [{ id: 'listado-general', name: 'General', steps: [] }] }
             ]
         };
+    }
+    function seedEmptyConcursoSteps() {
+        var type = (state.catalog.types || []).filter(function (t) {
+            return t.id === 'concurso' || String(t.name || '').toLowerCase() === 'concurso';
+        })[0];
+        if (!type) return false;
+        var known = { acumulacion: 1, ingreso: 1, 'secundaria-aprende': 1 };
+        var changed = false;
+        (type.subtypes || []).forEach(function (sub) {
+            if (!known[sub.id] || sub.stepsSeeded) return;
+            if (!sub.steps || !sub.steps.length) sub.steps = concursoSteps(sub.id, sub.name);
+            sub.stepsSeeded = true;
+            changed = true;
+        });
+        return changed;
     }
 
     function clone(v) { return JSON.parse(JSON.stringify(v)); }
@@ -329,15 +352,14 @@
             if (started) return;
             started = true;
             db.collection('config').doc('procedimientos_catalog').get().then(function (snap) {
-                if (snap.exists && snap.data() && Array.isArray(snap.data().types) && snap.data().types.length) {
-                    state.catalog = { types: snap.data().types };
-                } else if (isAdmin()) {
-                    return saveCatalog();
-                }
+                var missing = !(snap.exists && snap.data() && Array.isArray(snap.data().types) && snap.data().types.length);
+                if (!missing) state.catalog = { types: snap.data().types };
+                var seeded = seedEmptyConcursoSteps();
                 writeLocal();
                 state.cloud = 'cloud';
                 setNote();
                 render();
+                if ((missing || seeded) && isAdmin()) return saveCatalog();
             }).catch(function (err) {
                 console.warn(err);
                 state.cloud = 'error';
@@ -786,6 +808,10 @@
             var subName = (document.getElementById('newSub').value || '').trim();
             if (!type || !subName) return;
             var subtype = { id: uid('var'), name: subName, steps: [] };
+            if (type.id === 'concurso' || String(type.name || '').toLowerCase() === 'concurso') {
+                subtype.steps = concursoSteps(subtype.id, subName);
+                subtype.stepsSeeded = true;
+            }
             type.subtypes.push(subtype);
             state.subtypeId = subtype.id;
             state.configLevel = 'pasos';
@@ -901,6 +927,7 @@
     if (initial === 'tablero' || initial === 'config' || initial === 'calendario') state.view = initial;
     var stored = readLocal();
     state.catalog = (stored && stored.catalog && stored.catalog.types && stored.catalog.types.length) ? stored.catalog : defaultCatalog();
+    if (seedEmptyConcursoSteps()) writeLocal();
     state.events = (stored && stored.events) || [];
     setNote();
 
