@@ -64,6 +64,13 @@
         .chip.partial { background: rgba(255, 204, 0, .35); }
         .chip.range { box-shadow: inset 3px 0 0 var(--portal-topbar-bg); }
         .date-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .chain-box { margin-top: 14px; padding: 12px; border: 1px solid var(--portal-border); border-radius: 10px; background: var(--portal-bg); }
+        .chain-box h4 { margin: 0 0 6px; font-size: 14px; color: var(--portal-heading); }
+        .chain-row { display: grid; grid-template-columns: minmax(0, 1.4fr) 92px 92px auto; gap: 8px; align-items: end; margin-top: 8px; }
+        .chain-row label.field { margin-top: 0; }
+        .chain-when { margin: 4px 0 0; grid-column: 1 / -1; }
+        .wait-note { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: rgba(255, 204, 0, .28); color: var(--portal-heading); font-size: 13px; line-height: 1.4; }
+        .chip.locked { opacity: .72; }
         .board { display: grid; gap: 12px; }
         .event-card {
             border: 1px solid var(--portal-border); border-radius: 10px; background: var(--portal-surface);
@@ -142,6 +149,7 @@
             .cal-day { min-height: 64px; padding: 4px; }
             .chip { font-size: 10px; }
             .date-pair { grid-template-columns: 1fr; }
+            .chain-row { grid-template-columns: 1fr; }
         }
     </style>
 <link rel="stylesheet" href="portal-obelisco.css"></head>
@@ -200,7 +208,8 @@
         typeId: '',
         subtypeId: '',
         configLevel: 'tipos',
-        editingId: ''
+        editingId: '',
+        chainRows: []
     };
 
     function concursoSteps(id, name) {
@@ -350,16 +359,18 @@
             throw err;
         });
     }
-    function saveEvent(ev) {
+    function placeEvent(ev) {
         var idx = -1;
         state.events.forEach(function (item, i) { if (item.id === ev.id) idx = i; });
         if (idx >= 0) state.events[idx] = ev;
         else state.events.push(ev);
-        writeLocal();
-        render();
+    }
+    function pushEvents(list) {
         var db = cloudDb();
-        if (!db) return Promise.resolve();
-        return db.collection('procedimientos_eventos').doc(ev.id).set(ev).then(function () {
+        if (!db || !list.length) return Promise.resolve();
+        return Promise.all(list.map(function (ev) {
+            return db.collection('procedimientos_eventos').doc(ev.id).set(ev);
+        })).then(function () {
             state.cloud = 'cloud';
             setNote();
         }).catch(function (err) {
@@ -368,13 +379,32 @@
             setNote();
         });
     }
+    function saveEvent(ev) {
+        placeEvent(ev);
+        var extra = rescheduleFollowers(ev);
+        writeLocal();
+        render();
+        return pushEvents([ev].concat(extra));
+    }
     function deleteEvent(id) {
+        var gone = findEvent(id);
+        var rewired = [];
+        state.events.forEach(function (ev) {
+            if (ev.followsId !== id) return;
+            ev.followsId = (gone && gone.followsId) || '';
+            var prev = findEvent(ev.followsId);
+            if (prev) scheduleAfter(prev, ev);
+            rewired.push(ev);
+        });
         state.events = state.events.filter(function (ev) { return ev.id !== id; });
+        rewired.forEach(function (ev) { rescheduleFollowers(ev); });
         writeLocal();
         render();
         var db = cloudDb();
         if (!db) return Promise.resolve();
-        return db.collection('procedimientos_eventos').doc(id).delete().catch(function (err) {
+        return pushEvents(rewired).then(function () {
+            return db.collection('procedimientos_eventos').doc(id).delete();
+        }).catch(function (err) {
             console.error(err);
             state.cloud = 'error';
             setNote();
@@ -460,6 +490,84 @@
         if (range.start === range.end) return formatDay(range.start);
         return formatDay(range.start) + ' – ' + formatDay(range.end);
     }
+    function parseIso(iso) {
+        var p = String(iso || '').split('-');
+        if (p.length !== 3) return null;
+        var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+        return isNaN(d.getTime()) ? null : d;
+    }
+    function addDays(iso, n) {
+        var d = parseIso(iso);
+        if (!d) return iso || '';
+        d.setDate(d.getDate() + Number(n || 0));
+        return isoDate(d);
+    }
+    function daySpan(start, end) {
+        var a = parseIso(start);
+        var b = parseIso(end);
+        if (!a || !b) return 1;
+        var diff = Math.round((b.getTime() - a.getTime()) / 86400000) + 1;
+        return diff < 1 ? 1 : diff;
+    }
+    function gapBetween(prevEnd, nextStart) {
+        var n = daySpan(prevEnd, nextStart) - 1;
+        return n < 0 ? 0 : n;
+    }
+    function findEvent(id) {
+        return state.events.filter(function (ev) { return ev.id === id; })[0] || null;
+    }
+    function followersOf(ev) {
+        if (!ev) return [];
+        return state.events.filter(function (item) { return item.followsId === ev.id; });
+    }
+    function isComplete(ev) {
+        var steps = (ev && ev.steps) || [];
+        return steps.length > 0 && steps.every(function (step) { return step.done; });
+    }
+    function isWaiting(ev) {
+        if (!ev || !ev.followsId) return false;
+        var prev = findEvent(ev.followsId);
+        return !!(prev && !isComplete(prev));
+    }
+    function scheduleAfter(prev, next) {
+        var gap = Number(next.gapDays);
+        if (!isFinite(gap) || gap < 0) gap = 1;
+        next.gapDays = gap;
+        var span = daySpan(eventRange(next).start, eventRange(next).end);
+        var start = addDays(eventRange(prev).end, gap);
+        var end = addDays(start, span - 1);
+        next.date = start;
+        next.startDate = start;
+        next.endDate = end;
+    }
+    function rescheduleFollowers(root) {
+        var changed = [];
+        var seen = {};
+        function walk(parent) {
+            if (!parent || seen[parent.id]) return;
+            seen[parent.id] = 1;
+            followersOf(parent).forEach(function (next) {
+                var before = eventRange(next).start + '|' + eventRange(next).end;
+                scheduleAfter(parent, next);
+                var after = eventRange(next).start + '|' + eventRange(next).end;
+                if (after !== before) changed.push(next);
+                walk(next);
+            });
+        }
+        walk(root);
+        return changed;
+    }
+    function chainTail(ev) {
+        var seen = {};
+        var cur = ev;
+        while (cur && !seen[cur.id]) {
+            seen[cur.id] = 1;
+            var next = followersOf(cur)[0];
+            if (!next) return cur;
+            cur = next;
+        }
+        return ev;
+    }
     function eventsOn(iso) {
         return state.events.filter(function (ev) {
             var range = eventRange(ev);
@@ -492,8 +600,10 @@
                 var range = eventRange(ev);
                 var tone = p.total && p.done === p.total ? 'done' : (p.done ? 'partial' : '');
                 if (range.start !== range.end) tone += ' range';
+                if (isWaiting(ev)) tone += ' locked';
                 var label = ev.title || ev.subtypeName || 'Procedimiento';
-                html += '<span class="chip ' + tone + '" data-open="' + escapeHtml(ev.id) + '" title="' + escapeHtml(label + ' · ' + formatRange(ev) + ' · ' + (ev.typeName || '') + ' · ' + (ev.subtypeName || '')) + '">' + escapeHtml(label) + ' · ' + p.done + '/' + p.total + '</span>';
+                var wait = isWaiting(ev) ? ' · en espera' : '';
+                html += '<span class="chip ' + tone + '" data-open="' + escapeHtml(ev.id) + '" title="' + escapeHtml(label + ' · ' + formatRange(ev) + wait) + '">' + escapeHtml(label) + ' · ' + p.done + '/' + p.total + '</span>';
             });
             html += '</button>';
         }
@@ -523,6 +633,9 @@
             html += '<button type="button" class="event-card" data-open="' + escapeHtml(ev.id) + '">';
             html += '<div class="event-top"><h3>' + escapeHtml(ev.title) + '</h3><span class="count">' + p.done + ' de ' + p.total + '</span></div>';
             html += '<div class="meta">' + escapeHtml(formatRange(ev)) + ' · ' + escapeHtml(ev.typeName) + ' · ' + escapeHtml(ev.subtypeName) + '</div>';
+            var prev = ev.followsId ? findEvent(ev.followsId) : null;
+            if (isWaiting(ev) && prev) html += '<div class="meta">En espera de ' + escapeHtml(prev.title) + '</div>';
+            else if (prev) html += '<div class="meta">Sigue a ' + escapeHtml(prev.title) + '</div>';
             html += '<div class="bar' + (p.total && p.done === p.total ? ' full' : '') + '"><span style="width:' + pct + '%"></span></div>';
             (ev.steps || []).forEach(function (step) {
                 var who = step.assigneeName ? ' · ' + step.assigneeName : '';
@@ -628,6 +741,93 @@
         return user.nombre || user.email || '';
     }
 
+    function subtypeOptions(type, selected) {
+        var html = '';
+        ((type && type.subtypes) || []).forEach(function (s) {
+            html += '<option value="' + escapeHtml(s.id) + '"' + (s.id === selected ? ' selected' : '') + '>' + escapeHtml(s.name) + '</option>';
+        });
+        return html;
+    }
+    function readChainRows() {
+        var rows = [];
+        document.querySelectorAll('[data-chain-row]').forEach(function (row) {
+            var sub = row.querySelector('[data-chain-sub]');
+            if (!sub) return;
+            var gapEl = row.querySelector('[data-chain-gap]');
+            var daysEl = row.querySelector('[data-chain-days]');
+            rows.push({
+                subtypeId: sub.value,
+                gap: Math.max(0, Number(gapEl && gapEl.value) || 0),
+                days: Math.max(1, Number(daysEl && daysEl.value) || 1)
+            });
+        });
+        return rows;
+    }
+    function updateChainPreviews() {
+        var end = (document.getElementById('evEnd') || {}).value || (document.getElementById('evStart') || {}).value;
+        if (!end) return;
+        document.querySelectorAll('[data-chain-row]').forEach(function (row) {
+            var gap = Math.max(0, Number((row.querySelector('[data-chain-gap]') || {}).value) || 0);
+            var days = Math.max(1, Number((row.querySelector('[data-chain-days]') || {}).value) || 1);
+            var start = addDays(end, gap);
+            var finish = addDays(start, days - 1);
+            var note = row.querySelector('.chain-when');
+            if (note) note.textContent = 'Empieza el ' + formatDay(start) + ' y termina el ' + formatDay(finish) + '.';
+            end = finish;
+        });
+    }
+    function chainCreateHtml(type, sub) {
+        var html = '<div class="chain-box"><h4>Lo que sigue</h4>';
+        html += '<p class="meta">Podés cargar la serie junta. Cada una empieza después de una espera y se corre sola si la anterior se atrasa. Sus pasos se habilitan recién cuando la anterior está completa.</p>';
+        var cursorEnd = state.presetEnd || state.presetStart || todayIso();
+        (state.chainRows || []).forEach(function (row, index) {
+            var start = addDays(cursorEnd, row.gap);
+            var finish = addDays(start, Math.max(1, row.days) - 1);
+            cursorEnd = finish;
+            html += '<div class="chain-row" data-chain-row>';
+            html += '<div><label class="field">Variante</label><select class="field" data-chain-sub>' + subtypeOptions(type, row.subtypeId) + '</select></div>';
+            html += '<div><label class="field">Días de espera</label><input class="field" data-chain-gap type="number" min="0" value="' + escapeHtml(row.gap) + '"></div>';
+            html += '<div><label class="field">Días que dura</label><input class="field" data-chain-days type="number" min="1" value="' + escapeHtml(row.days) + '"></div>';
+            html += '<button type="button" class="btn-proc danger" data-chain-remove="' + index + '">Quitar</button>';
+            html += '<p class="meta chain-when">Empieza el ' + escapeHtml(formatDay(start)) + ' y termina el ' + escapeHtml(formatDay(finish)) + '.</p></div>';
+        });
+        html += '<div class="row-actions"><button type="button" class="btn-proc secondary" id="addChain">Agregar la que sigue</button>';
+        if (sub && (sub.id === 'traslado' || sub.name === 'Traslado')) {
+            html += '<button type="button" class="btn-proc secondary" id="addTrasladoChain">Agregar acumulación e ingreso</button>';
+        }
+        html += '</div></div>';
+        return html;
+    }
+    function chainLiveHtml(ev) {
+        var prev = ev.followsId ? findEvent(ev.followsId) : null;
+        var type = findType(ev.typeId);
+        var html = '<div class="chain-box"><h4>Encadenado</h4>';
+        if (prev) {
+            html += '<p class="meta">Sigue a <strong>' + escapeHtml(prev.title) + '</strong>. Empieza esta cantidad de días después de que termine. Si esa fecha se atrasa, esta se corre sola.</p>';
+            if (isAdmin()) {
+                var gap = ev.gapDays == null ? gapBetween(eventRange(prev).end, eventRange(ev).start) : ev.gapDays;
+                html += '<label class="field" for="evGap">Días de espera</label><input class="field" id="evGap" type="number" min="0" value="' + escapeHtml(gap) + '">';
+            }
+        } else {
+            html += '<p class="meta">Si le agregás una que sigue, sus fechas se corren cuando cambie el fin de esta.</p>';
+        }
+        followersOf(ev).forEach(function (next) {
+            html += '<p class="meta">Después: ' + escapeHtml(next.title) + ' · ' + escapeHtml(formatRange(next)) + ' · espera ' + escapeHtml(next.gapDays || 0) + ' días</p>';
+        });
+        if (isAdmin()) {
+            var anchor = chainTail(ev);
+            var span = daySpan(eventRange(anchor).start, eventRange(anchor).end);
+            html += '<div class="chain-row">';
+            html += '<div><label class="field">La que sigue</label><select class="field" id="evNextSub">' + subtypeOptions(type, '') + '</select></div>';
+            html += '<div><label class="field">Días de espera</label><input class="field" id="evNextGap" type="number" min="0" value="1"></div>';
+            html += '<div><label class="field">Días que dura</label><input class="field" id="evNextDays" type="number" min="1" value="' + span + '"></div>';
+            html += '<button type="button" class="btn-proc secondary" id="addFollower">Agregar</button></div>';
+            if (anchor && anchor.id !== ev.id) html += '<p class="meta">Se agrega después de ' + escapeHtml(anchor.title) + ', al final de la serie.</p>';
+        }
+        html += '</div>';
+        return html;
+    }
+
     function fillModal(ev) {
         var body = document.getElementById('modalBody');
         var actions = document.getElementById('modalActions');
@@ -652,6 +852,7 @@
         if (creating) {
             html += '<label class="field" for="evTitle">Nombre</label><input class="field" id="evTitle" placeholder="Ej. Traslado marzo">';
             html += dateFields();
+            html += chainCreateHtml(type, sub);
             html += '<label class="field" for="evType">Tipo</label><select class="field" id="evType">';
             types.forEach(function (t) {
                 html += '<option value="' + escapeHtml(t.id) + '"' + (type && t.id === type.id ? ' selected' : '') + '>' + escapeHtml(t.name) + '</option>';
@@ -672,15 +873,21 @@
             var pct = p.total ? Math.round(p.done * 100 / p.total) : 0;
             html += '<div class="proc-summary"><span class="type-pill">' + escapeHtml(ev.typeName) + '</span><span class="meta">' + escapeHtml(ev.subtypeName) + '</span><span class="count">' + p.done + ' de ' + p.total + ' pasos</span></div>';
             html += '<div class="bar' + (p.total && p.done === p.total ? ' full' : '') + '"><span style="width:' + pct + '%"></span></div>';
+            html += chainLiveHtml(ev);
+        }
+        var waiting = !creating && isWaiting(ev);
+        if (waiting) {
+            var blocker = findEvent(ev.followsId);
+            html += '<p class="wait-note">Estos pasos se habilitan cuando se completen todos los de <strong>' + escapeHtml(blocker ? blocker.title : 'el anterior') + '</strong>.</p>';
         }
         if (!steps.length) {
             html += '<p class="meta">Esta variante no tiene pasos. Cargalos en Configuración.</p>';
         }
         steps.forEach(function (step, index) {
             var people = usersForRole(step.role);
-            html += '<div class="step-work' + (step.done ? ' done' : '') + '">';
+            html += '<div class="step-work' + (step.done ? ' done' : '') + (waiting ? ' locked' : '') + '">';
             if (!creating) {
-                html += '<input type="checkbox" data-check="' + escapeHtml(step.id) + '"' + (step.done ? ' checked' : '') + (canCheck(step) ? '' : ' disabled') + '>';
+                html += '<input type="checkbox" data-check="' + escapeHtml(step.id) + '"' + (step.done ? ' checked' : '') + (waiting || !canCheck(step) ? ' disabled' : '') + '>';
             } else {
                 html += '<span class="step-num">' + (index + 1) + '</span>';
             }
@@ -708,14 +915,6 @@
         } else if (isAdmin()) {
             actions.innerHTML = '<button type="button" class="btn-proc" id="saveEventMeta">Guardar</button><button type="button" class="btn-proc danger" id="removeEvent">Borrar</button>';
         }
-        function refillCreate() {
-            var keepTitle = (document.getElementById('evTitle') || {}).value || '';
-            state.presetStart = (document.getElementById('evStart') || {}).value || state.presetStart;
-            state.presetEnd = (document.getElementById('evEnd') || {}).value || state.presetEnd;
-            fillModal(null);
-            var titleInput = document.getElementById('evTitle');
-            if (titleInput) titleInput.value = keepTitle;
-        }
         var typeSel = document.getElementById('evType');
         if (typeSel) typeSel.addEventListener('change', function () {
             state.typeId = typeSel.value;
@@ -729,8 +928,19 @@
         });
     }
 
+    function refillCreate(nextRows) {
+        var keepTitle = (document.getElementById('evTitle') || {}).value || '';
+        state.presetStart = (document.getElementById('evStart') || {}).value || state.presetStart;
+        state.presetEnd = (document.getElementById('evEnd') || {}).value || state.presetEnd;
+        state.chainRows = nextRows || readChainRows();
+        fillModal(null);
+        var titleInput = document.getElementById('evTitle');
+        if (titleInput) titleInput.value = keepTitle;
+    }
+
     function openModal(ev, date) {
         state.editingId = ev ? ev.id : '';
+        if (!ev) state.chainRows = [];
         var opened = eventRange(ev || {});
         state.presetStart = date || opened.start || todayIso();
         state.presetEnd = date || opened.end || state.presetStart;
@@ -800,10 +1010,52 @@
             subtypeId: sub.id,
             subtypeName: sub.name,
             steps: steps,
+            followsId: '',
+            gapDays: 0,
             createdAt: new Date().toISOString(),
             createdByEmail: (state.user && state.user.email) || ''
         };
-        saveEvent(ev);
+        var list = [ev];
+        var prev = ev;
+        var chainError = '';
+        readChainRows().forEach(function (row) {
+            var nextSub = findSubtype(type, row.subtypeId);
+            if (!nextSub || !(nextSub.steps || []).length) {
+                chainError = 'Una de las que siguen no tiene pasos. Cargalos en Configuración.';
+                return;
+            }
+            var gap = Math.max(0, Number(row.gap) || 0);
+            var days = Math.max(1, Number(row.days) || 1);
+            var start = addDays(eventRange(prev).end, gap);
+            var finish = addDays(start, days - 1);
+            var next = {
+                id: uid('evt'),
+                title: nextSub.name + ' · ' + title,
+                date: start,
+                startDate: start,
+                endDate: finish,
+                typeId: type.id,
+                typeName: type.name,
+                subtypeId: nextSub.id,
+                subtypeName: nextSub.name,
+                steps: stepsFrom(nextSub),
+                followsId: prev.id,
+                gapDays: gap,
+                createdAt: new Date().toISOString(),
+                createdByEmail: (state.user && state.user.email) || ''
+            };
+            list.push(next);
+            prev = next;
+        });
+        if (chainError) {
+            err.textContent = chainError;
+            return;
+        }
+        list.forEach(placeEvent);
+        rescheduleFollowers(ev);
+        writeLocal();
+        render();
+        pushEvents(list);
         closeModal();
     }
 
@@ -950,6 +1202,67 @@
             renderConfig();
             return;
         }
+        if (t.getAttribute && t.getAttribute('data-chain-remove') != null) {
+            var kept = readChainRows();
+            kept.splice(Number(t.getAttribute('data-chain-remove')), 1);
+            refillCreate(kept);
+            return;
+        }
+        if (t.id === 'addChain') {
+            var rows = readChainRows();
+            var owner = findType(state.typeId);
+            var used = {};
+            if (state.subtypeId) used[state.subtypeId] = 1;
+            rows.forEach(function (row) { used[row.subtypeId] = 1; });
+            var nextSub = ((owner && owner.subtypes) || []).filter(function (s) { return !used[s.id]; })[0] || ((owner && owner.subtypes) || [])[0];
+            if (!nextSub) return;
+            var span = daySpan((document.getElementById('evStart') || {}).value, (document.getElementById('evEnd') || {}).value);
+            rows.push({ subtypeId: nextSub.id, gap: 1, days: span });
+            refillCreate(rows);
+            return;
+        }
+        if (t.id === 'addTrasladoChain') {
+            var length = daySpan((document.getElementById('evStart') || {}).value, (document.getElementById('evEnd') || {}).value);
+            refillCreate([
+                { subtypeId: 'acumulacion', gap: 1, days: length },
+                { subtypeId: 'ingreso', gap: 1, days: length }
+            ]);
+            return;
+        }
+        if (t.id === 'addFollower') {
+            var liveNow = currentEvent();
+            var modalErr = document.getElementById('modalError');
+            if (!liveNow) return;
+            var anchor = chainTail(liveNow);
+            var followType = findType(liveNow.typeId);
+            var followSub = findSubtype(followType, (document.getElementById('evNextSub') || {}).value);
+            if (!followSub || !(followSub.steps || []).length) {
+                if (modalErr) modalErr.textContent = 'Esa variante no tiene pasos. Cargalos en Configuración.';
+                return;
+            }
+            var followGap = Math.max(0, Number((document.getElementById('evNextGap') || {}).value) || 0);
+            var followDays = Math.max(1, Number((document.getElementById('evNextDays') || {}).value) || 1);
+            var followStart = addDays(eventRange(anchor).end, followGap);
+            var followEnd = addDays(followStart, followDays - 1);
+            saveEvent({
+                id: uid('evt'),
+                title: followSub.name + ' · ' + liveNow.title,
+                date: followStart,
+                startDate: followStart,
+                endDate: followEnd,
+                typeId: followType.id,
+                typeName: followType.name,
+                subtypeId: followSub.id,
+                subtypeName: followSub.name,
+                steps: stepsFrom(followSub),
+                followsId: anchor.id,
+                gapDays: followGap,
+                createdAt: new Date().toISOString(),
+                createdByEmail: (state.user && state.user.email) || ''
+            });
+            fillModal(findEvent(liveNow.id) || liveNow);
+            return;
+        }
         if (t.id === 'createEvent') createFromModal();
         if (t.id === 'saveEventMeta') {
             var live = currentEvent();
@@ -961,9 +1274,27 @@
                 return;
             }
             live.title = (document.getElementById('evTitle').value || '').trim() || live.title;
-            live.date = range.start;
-            live.startDate = range.start;
-            live.endDate = range.end;
+            var gapInput = document.getElementById('evGap');
+            var prev = live.followsId ? findEvent(live.followsId) : null;
+            if (prev && gapInput) {
+                var gap = Number(gapInput.value);
+                if (!isFinite(gap) || gap < 0) gap = 0;
+                var stored = Number(live.gapDays);
+                if (!isFinite(stored)) stored = gapBetween(eventRange(prev).end, range.start);
+                if (gap !== stored) {
+                    live.gapDays = gap;
+                    scheduleAfter(prev, live);
+                } else {
+                    live.date = range.start;
+                    live.startDate = range.start;
+                    live.endDate = range.end;
+                    live.gapDays = gapBetween(eventRange(prev).end, range.start);
+                }
+            } else {
+                live.date = range.start;
+                live.startDate = range.start;
+                live.endDate = range.end;
+            }
             live.steps = readAssignees(live.steps || []);
             saveEvent(live);
             closeModal();
@@ -983,7 +1314,12 @@
         var step = sub.steps.filter(function (item) { return item.id === editor.getAttribute('data-step'); })[0];
         if (step) step[t.getAttribute('data-field')] = t.value;
     }
-    document.body.addEventListener('input', function (e) { rememberStepField(e.target); });
+    document.body.addEventListener('input', function (e) {
+        rememberStepField(e.target);
+        if (e.target && (e.target.id === 'evStart' || e.target.id === 'evEnd' || (e.target.closest && e.target.closest('[data-chain-row]')))) {
+            updateChainPreviews();
+        }
+    });
     document.body.addEventListener('change', function (e) {
         var t = e.target;
         if (t.getAttribute && t.getAttribute('data-field')) {
@@ -994,7 +1330,7 @@
             var ev = currentEvent();
             if (!ev) return;
             var step = (ev.steps || []).filter(function (item) { return item.id === t.getAttribute('data-check'); })[0];
-            if (!step || !canCheck(step)) {
+            if (!step || !canCheck(step) || isWaiting(ev)) {
                 t.checked = !!(step && step.done);
                 return;
             }
