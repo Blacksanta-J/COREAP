@@ -14,7 +14,7 @@
     <script src="portal-nav.js"></script>
     <script src="portal-sidebar.js?v=20261211-procedimientos1"></script>
     <script src="portal-footer.js"></script>
-    <link rel="stylesheet" href="portal-theme.css?v=20261211-preview1">
+    <link rel="stylesheet" href="portal-theme.css?v=20261211-relacion1">
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -74,7 +74,12 @@
         .board { display: grid; gap: 12px; }
         .event-card {
             border: 1px solid var(--portal-border); border-radius: 10px; background: var(--portal-surface);
-            padding: 14px; text-align: left; width: 100%; cursor: pointer; color: inherit;
+            padding: 14px; text-align: left; width: 100%; color: inherit;
+        }
+        .event-open {
+            background: none; border: 0; padding: 0; margin: 0; width: auto; text-align: left; cursor: pointer;
+            color: var(--portal-heading); font: inherit; font-weight: 700; font-size: 16px;
+            letter-spacing: 0; text-transform: none;
         }
         .event-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
         .event-card h3 { margin: 0; font-size: 16px; color: var(--portal-heading); }
@@ -84,8 +89,11 @@
         .bar span { display: block; height: 100%; background: #c9a227; }
         .bar.full span { background: var(--portal-success, #16803c); }
         .step-line { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin-top: 8px; color: var(--portal-text); }
-        .step-line .mark { width: 16px; color: var(--portal-muted); }
+        .step-line input { margin-top: 2px; }
+        .step-line.mine { background: rgba(255, 204, 0, .16); border-radius: 8px; padding: 6px; }
+        .step-line.other { padding: 6px; }
         .step-line.done .step-title { color: var(--portal-muted); text-decoration: line-through; }
+        .readonly-tag { display: block; color: var(--portal-muted); font-size: 12px; margin-top: 2px; }
         .role-pill {
             display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .3px;
             text-transform: uppercase; padding: 2px 6px; border-radius: 99px;
@@ -291,8 +299,16 @@
         return 'role-pill role-' + (known[role] ? role : 'otro');
     }
     function canCheck(step) {
+        if (!step) return false;
         if (isAdmin()) return true;
-        return myRoles().indexOf(step.role) !== -1;
+        if (myRoles().indexOf(step.role) === -1) return false;
+        if (step.assigneeEmail && state.user && step.assigneeEmail !== state.user.email) return false;
+        return true;
+    }
+    function stepLockText(step) {
+        if (!step || canCheck(step)) return '';
+        if (step.assigneeName && myRoles().indexOf(step.role) !== -1) return 'Lo marca ' + step.assigneeName + '.';
+        return 'Lo marca el equipo de ' + roleLabel(step.role) + '. Se ve el estado y no se puede cambiar.';
     }
     function progress(ev) {
         var steps = (ev && ev.steps) || [];
@@ -524,6 +540,16 @@
         var steps = (ev && ev.steps) || [];
         return steps.length > 0 && steps.every(function (step) { return step.done; });
     }
+    function reaches(start, targetId) {
+        var seen = {};
+        var cur = start;
+        while (cur && !seen[cur.id]) {
+            if (cur.id === targetId) return true;
+            seen[cur.id] = 1;
+            cur = cur.followsId ? findEvent(cur.followsId) : null;
+        }
+        return false;
+    }
     function isWaiting(ev) {
         if (!ev || !ev.followsId) return false;
         var prev = findEvent(ev.followsId);
@@ -619,10 +645,13 @@
         var openMine = 0;
         list.forEach(function (ev) {
             (ev.steps || []).forEach(function (step) {
-                if (!step.done && canCheck(step)) openMine += 1;
+                if (!step.done && canCheck(step) && !isWaiting(ev)) openMine += 1;
             });
         });
-        var html = '<div class="proc-toolbar"><h2>Tablero</h2><span class="meta">' + openMine + ' paso' + (openMine === 1 ? '' : 's') + ' pendiente' + (openMine === 1 ? '' : 's') + ' de tu equipo</span></div>';
+        var html = '<div class="proc-toolbar"><h2>Tablero</h2><span class="meta">' + openMine + ' paso' + (openMine === 1 ? '' : 's') + ' para marcar</span></div>';
+        html += isAdmin()
+            ? '<p class="meta">Podés marcar cualquier paso. Con Ver el portal como, el tablero queda como lo ve ese equipo: marca lo suyo y el resto solo se ve.</p>'
+            : '<p class="meta">Marcá los pasos de tu equipo. Los de los demás se ven, pero no se pueden cambiar.</p>';
         if (!list.length) {
             html += '<p class="meta">Todavía no hay procedimientos en el calendario.</p>';
         }
@@ -630,18 +659,27 @@
         list.forEach(function (ev) {
             var p = progress(ev);
             var pct = p.total ? Math.round(p.done * 100 / p.total) : 0;
-            html += '<button type="button" class="event-card" data-open="' + escapeHtml(ev.id) + '">';
-            html += '<div class="event-top"><h3>' + escapeHtml(ev.title) + '</h3><span class="count">' + p.done + ' de ' + p.total + '</span></div>';
+            var waiting = isWaiting(ev);
+            html += '<article class="event-card">';
+            html += '<div class="event-top"><h3><button type="button" class="event-open" data-open="' + escapeHtml(ev.id) + '">' + escapeHtml(ev.title) + '</button></h3><span class="count">' + p.done + ' de ' + p.total + '</span></div>';
             html += '<div class="meta">' + escapeHtml(formatRange(ev)) + ' · ' + escapeHtml(ev.typeName) + ' · ' + escapeHtml(ev.subtypeName) + '</div>';
             var prev = ev.followsId ? findEvent(ev.followsId) : null;
-            if (isWaiting(ev) && prev) html += '<div class="meta">En espera de ' + escapeHtml(prev.title) + '</div>';
+            if (waiting && prev) html += '<div class="meta">En espera de ' + escapeHtml(prev.title) + '</div>';
             else if (prev) html += '<div class="meta">Sigue a ' + escapeHtml(prev.title) + '</div>';
             html += '<div class="bar' + (p.total && p.done === p.total ? ' full' : '') + '"><span style="width:' + pct + '%"></span></div>';
             (ev.steps || []).forEach(function (step) {
+                var mine = canCheck(step);
+                var editable = mine && !waiting;
                 var who = step.assigneeName ? ' · ' + step.assigneeName : '';
-                html += '<div class="step-line' + (step.done ? ' done' : '') + '"><span class="mark">' + (step.done ? '☑' : '☐') + '</span><span><span class="step-title">' + escapeHtml(step.title) + '</span><span class="' + roleClass(step.role) + '">' + escapeHtml(roleLabel(step.role)) + '</span>' + escapeHtml(who) + '</span></div>';
+                var cls = 'step-line' + (step.done ? ' done' : '') + (mine ? ' mine' : ' other');
+                html += '<label class="' + cls + '">';
+                html += '<input type="checkbox" data-board-check="' + escapeHtml(step.id) + '" data-event="' + escapeHtml(ev.id) + '"' + (step.done ? ' checked' : '') + (editable ? '' : ' disabled') + '>';
+                html += '<span><span class="step-title">' + escapeHtml(step.title) + '</span><span class="' + roleClass(step.role) + '">' + escapeHtml(roleLabel(step.role)) + '</span>' + escapeHtml(who);
+                if (!mine) html += '<span class="readonly-tag">' + escapeHtml(stepLockText(step)) + '</span>';
+                else if (waiting) html += '<span class="readonly-tag">Se habilita cuando termine la anterior.</span>';
+                html += '</span></label>';
             });
-            html += '</button>';
+            html += '</article>';
         });
         html += '</div>';
         root.innerHTML = html;
@@ -807,6 +845,7 @@
             if (isAdmin()) {
                 var gap = ev.gapDays == null ? gapBetween(eventRange(prev).end, eventRange(ev).start) : ev.gapDays;
                 html += '<label class="field" for="evGap">Días de espera</label><input class="field" id="evGap" type="number" min="0" value="' + escapeHtml(gap) + '">';
+                html += '<div class="row-actions"><button type="button" class="btn-proc danger" id="unlinkPrev">Quitar este enlace</button></div>';
             }
         } else {
             html += '<p class="meta">Si le agregás una que sigue, sus fechas se corren cuando cambie el fin de esta.</p>';
@@ -815,6 +854,24 @@
             html += '<p class="meta">Después: ' + escapeHtml(next.title) + ' · ' + escapeHtml(formatRange(next)) + ' · espera ' + escapeHtml(next.gapDays || 0) + ' días</p>';
         });
         if (isAdmin()) {
+            var others = state.events.filter(function (item) { return item.id !== ev.id; }).sort(function (a, b) {
+                return String(a.title).localeCompare(String(b.title));
+            });
+            html += '<p class="meta">Relacionar uno que ya está creado. La que sigue se corre para empezar después de la espera.</p>';
+            if (!others.length) {
+                html += '<p class="meta">Todavía no hay otro procedimiento para relacionar.</p>';
+            } else {
+                html += '<label class="field" for="evLinkPick">Procedimiento</label><select class="field" id="evLinkPick">';
+                others.forEach(function (item) {
+                    html += '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.title) + ' · ' + escapeHtml(formatRange(item)) + '</option>';
+                });
+                html += '</select>';
+                html += '<label class="field" for="evLinkDir">Cómo se relacionan</label><select class="field" id="evLinkDir">';
+                html += '<option value="after">El elegido sigue a este</option>';
+                html += '<option value="before">Este sigue al elegido</option></select>';
+                html += '<label class="field" for="evLinkGap">Días de espera</label><input class="field" id="evLinkGap" type="number" min="0" value="1">';
+                html += '<div class="row-actions"><button type="button" class="btn-proc secondary" id="linkExisting">Relacionar</button></div>';
+            }
             var anchor = chainTail(ev);
             var span = daySpan(eventRange(anchor).start, eventRange(anchor).end);
             html += '<div class="chain-row">';
@@ -905,7 +962,7 @@
                 html += '<p>Responsable: ' + escapeHtml(step.assigneeName || ('equipo de ' + roleLabel(step.role))) + '</p>';
             }
             if (step.done) html += '<p>Hecho por ' + escapeHtml(step.doneByName || step.doneByEmail || 'el equipo') + (step.doneAt ? ' · ' + escapeHtml(formatDay(String(step.doneAt).slice(0, 10))) : '') + '</p>';
-            else if (!creating && !canCheck(step)) html += '<p>Lo marca el equipo de ' + escapeHtml(roleLabel(step.role)) + '.</p>';
+            else if (!creating && !canCheck(step)) html += '<p>' + escapeHtml(stepLockText(step)) + '</p>';
             html += '</div></div>';
         });
         body.innerHTML = html;
@@ -1229,6 +1286,40 @@
             ]);
             return;
         }
+        if (t.id === 'unlinkPrev') {
+            var linked = currentEvent();
+            if (!linked) return;
+            linked.followsId = '';
+            linked.gapDays = 0;
+            saveEvent(linked);
+            fillModal(findEvent(linked.id) || linked);
+            return;
+        }
+        if (t.id === 'linkExisting') {
+            var host = currentEvent();
+            var modalErr = document.getElementById('modalError');
+            var other = findEvent((document.getElementById('evLinkPick') || {}).value);
+            var dir = (document.getElementById('evLinkDir') || {}).value || 'after';
+            if (!host || !other) return;
+            var pred = dir === 'before' ? other : host;
+            var foll = dir === 'before' ? host : other;
+            var taken = followersOf(pred).filter(function (item) { return item.id !== foll.id; });
+            if (reaches(pred, foll.id)) {
+                if (modalErr) modalErr.textContent = 'Esa relación cierra un círculo. Elegí otro procedimiento.';
+                return;
+            }
+            if (taken.length) {
+                if (modalErr) modalErr.textContent = 'Ese procedimiento ya tiene una que sigue: ' + taken[0].title + '.';
+                return;
+            }
+            var linkGap = Math.max(0, Number((document.getElementById('evLinkGap') || {}).value) || 0);
+            foll.followsId = pred.id;
+            foll.gapDays = linkGap;
+            scheduleAfter(pred, foll);
+            saveEvent(foll);
+            fillModal(findEvent(host.id) || host);
+            return;
+        }
         if (t.id === 'addFollower') {
             var liveNow = currentEvent();
             var modalErr = document.getElementById('modalError');
@@ -1324,6 +1415,41 @@
         var t = e.target;
         if (t.getAttribute && t.getAttribute('data-field')) {
             rememberStepField(t);
+            return;
+        }
+        if (t.id === 'evLinkPick' || t.id === 'evLinkDir') {
+            var hostEv = currentEvent();
+            var picked = findEvent((document.getElementById('evLinkPick') || {}).value);
+            var direction = (document.getElementById('evLinkDir') || {}).value || 'after';
+            var gapField = document.getElementById('evLinkGap');
+            if (!hostEv || !picked || !gapField) return;
+            var earlier = direction === 'before' ? picked : hostEv;
+            var later = direction === 'before' ? hostEv : picked;
+            var suggested = gapBetween(eventRange(earlier).end, eventRange(later).start);
+            if (eventRange(later).start < eventRange(earlier).end) suggested = 1;
+            gapField.value = suggested;
+            return;
+        }
+        if (t.getAttribute && t.getAttribute('data-board-check')) {
+            var boardEv = findEvent(t.getAttribute('data-event'));
+            if (!boardEv) return;
+            var boardStep = (boardEv.steps || []).filter(function (item) { return item.id === t.getAttribute('data-board-check'); })[0];
+            if (!boardStep || !canCheck(boardStep) || isWaiting(boardEv)) {
+                t.checked = !!(boardStep && boardStep.done);
+                return;
+            }
+            boardStep.done = !!t.checked;
+            if (boardStep.done) {
+                boardStep.doneAt = new Date().toISOString();
+                boardStep.doneByEmail = (state.user && state.user.email) || '';
+                boardStep.doneByName = personName(state.user);
+            } else {
+                boardStep.doneAt = '';
+                boardStep.doneByEmail = '';
+                boardStep.doneByName = '';
+            }
+            saveEvent(boardEv);
+            if (state.editingId === boardEv.id) fillModal(findEvent(boardEv.id) || boardEv);
             return;
         }
         if (t.getAttribute && t.getAttribute('data-check')) {

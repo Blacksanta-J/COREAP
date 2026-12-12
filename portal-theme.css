@@ -526,7 +526,7 @@ body {
 }
 
 .portal-tool-panel button.btn-primary,
-.portal-tool-panel button:not(.theme-toggle):not(.info-close):not(.processor-tabs button):not(.btn-proc):not(.cal-day):not(.pick):not(.event-card):not(.icon-btn) {
+.portal-tool-panel button:not(.theme-toggle):not(.info-close):not(.processor-tabs button):not(.btn-proc):not(.cal-day):not(.pick):not(.event-card):not(.icon-btn):not(.event-open) {
   background: var(--portal-topbar-bg);
   color: var(--portal-am);
   border: none;
@@ -542,12 +542,12 @@ body {
 }
 
 html[data-theme="dark"] .portal-tool-panel button.btn-primary,
-html[data-theme="dark"] .portal-tool-panel button:not(.theme-toggle):not(.info-close):not(.processor-tabs button):not(.btn-proc):not(.cal-day):not(.pick):not(.event-card):not(.icon-btn) {
+html[data-theme="dark"] .portal-tool-panel button:not(.theme-toggle):not(.info-close):not(.processor-tabs button):not(.btn-proc):not(.cal-day):not(.pick):not(.event-card):not(.icon-btn):not(.event-open) {
   background: #1a3d54;
 }
 
 .portal-tool-panel button.btn-primary:hover,
-.portal-tool-panel button:not(.theme-toggle):not(.info-close):not(.processor-tabs button):not(.btn-proc):not(.cal-day):not(.pick):not(.event-card):not(.icon-btn):hover {
+.portal-tool-panel button:not(.theme-toggle):not(.info-close):not(.processor-tabs button):not(.btn-proc):not(.cal-day):not(.pick):not(.event-card):not(.icon-btn):not(.event-open):hover {
   background: var(--portal-az-hover);
 }
 
