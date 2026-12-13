@@ -14,7 +14,7 @@
     <script src="portal-nav.js"></script>
     <script src="portal-sidebar.js?v=20261211-procedimientos1"></script>
     <script src="portal-footer.js"></script>
-    <link rel="stylesheet" href="portal-theme.css?v=20261211-relacion1">
+    <link rel="stylesheet" href="portal-theme.css?v=20261212-proc2">
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -39,43 +39,137 @@
         .btn-proc.secondary { background: var(--portal-input-bg); color: var(--portal-heading); border: 1px solid var(--portal-border); }
         .btn-proc.danger { background: transparent; color: var(--portal-error); border: 1px solid var(--portal-error); }
         .btn-proc:disabled { opacity: .55; cursor: not-allowed; }
+        .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
+        .kpi {
+            display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left;
+            border: 1px solid var(--portal-border); border-left: 4px solid var(--k, var(--portal-border-strong));
+            border-radius: 10px; padding: 10px 12px; background: var(--portal-bg); color: inherit; cursor: pointer; font: inherit;
+        }
+        .kpi:hover { border-color: var(--k, var(--portal-border-strong)); }
+        .kpi strong { font-size: 24px; line-height: 1.1; color: var(--portal-heading); font-family: var(--portal-font-heading); }
+        .kpi span { font-size: 12px; font-weight: 700; color: var(--portal-muted); }
+        .kpi.k-overdue { --k: var(--portal-error); }
+        .kpi.k-active { --k: #2f6db0; }
+        .kpi.k-waiting { --k: #c9a227; }
+        .kpi.k-upcoming { --k: var(--portal-cy); }
+        .kpi.k-done { --k: var(--portal-success); }
+        .kpi.k-mine { --k: var(--portal-am); }
+        .kpi.k-overdue.has strong { color: var(--portal-error); }
+        .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+        .filters input[type="search"], .filters select {
+            border: 1px solid var(--portal-border); border-radius: 8px; padding: 8px 10px;
+            background: var(--portal-input-bg); color: var(--portal-text); font: inherit; font-size: 14px;
+        }
+        .filters input[type="search"] { flex: 1 1 240px; min-width: 180px; width: auto; margin: 0; }
+        .filters select { flex: 0 0 auto; width: auto; margin: 0; }
+        .filters input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
+        .filters label.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--portal-heading); cursor: pointer; }
+        .status-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+        .status-chips button {
+            border: 1px solid var(--portal-border); border-radius: 99px; padding: 5px 12px; font: inherit; font-size: 13px; font-weight: 700;
+            background: var(--portal-input-bg); color: var(--portal-heading); cursor: pointer;
+        }
+        .status-chips button.active { background: var(--portal-topbar-bg); color: var(--portal-am); border-color: var(--portal-topbar-bg); }
+        .status-chips button span { opacity: .7; margin-left: 4px; }
         .cal-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-        .cal-nav strong { flex: 1; text-align: center; color: var(--portal-heading); text-transform: capitalize; }
-        .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-        .cal-dow { font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--portal-muted); text-align: center; }
+        .cal-nav strong { flex: 1; text-align: center; color: var(--portal-heading); text-transform: capitalize; font-size: 18px; }
+        .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; --gx: 20px; --ext: 10px; }
+        .cal-dow { font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--portal-muted); text-align: center; padding-bottom: 2px; }
         .cal-day {
-            min-height: 108px; border: 1px solid var(--portal-border); border-radius: 8px;
+            min-height: 112px; border: 1px solid var(--portal-border); border-radius: 8px; min-width: 0;
             background: var(--portal-surface); padding: 6px; text-align: left; color: inherit; cursor: pointer;
+            display: flex; flex-direction: column;
         }
-        .cal-day.out { opacity: .45; }
-        .cal-day.today { outline: 2px solid var(--portal-am); }
+        .cal-day:hover { border-color: var(--portal-border-strong); }
+        .cal-day.out { opacity: .4; cursor: default; background: transparent; }
+        .cal-day.weekend { background: var(--portal-bg); }
+        .cal-day.today { border-color: var(--portal-am); box-shadow: inset 0 0 0 1px var(--portal-am); }
+        .cal-day-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 2px; }
         .cal-day .n { font-size: 12px; font-weight: 700; color: var(--portal-heading); }
+        .cal-day.today .n { background: var(--portal-am); color: #1d3343; border-radius: 99px; padding: 1px 7px; }
         .chip {
-            display: -webkit-box; width: 100%; margin-top: 4px; border: none; border-radius: 6px;
-            padding: 4px 6px; font-size: 12px; font-weight: 700; line-height: 1.25; text-align: left; cursor: pointer;
-            background: var(--portal-cy-light, var(--portal-input-bg)); color: var(--portal-heading);
-            overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal;
+            display: block; margin-top: 3px; border: none; border-radius: 6px; min-width: 0;
+            padding: 3px 6px; font-size: 12px; font-weight: 700; line-height: 1.3; text-align: left; cursor: pointer;
+            background: color-mix(in srgb, var(--c, #2f6db0) 24%, var(--portal-surface)); color: var(--portal-heading);
+            border-left: 3px solid var(--c, #2f6db0);
+            overflow: hidden; white-space: nowrap; text-overflow: ellipsis; position: relative; z-index: 1;
         }
+        .chip:hover { background: color-mix(in srgb, var(--c, #2f6db0) 38%, var(--portal-surface)); }
+        .chip.cont-l { margin-left: -10px; border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; padding-left: 13px; }
+        .chip.cont-r { margin-right: -10px; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+        .chip.has-label { overflow: visible; z-index: 2; }
+        .chip-label {
+            display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            width: calc(var(--span, 1) * (100% + 15px) + (var(--span, 1) - 1) * var(--gx) - 15px);
+        }
+        .chip.cont-r .chip-label { width: calc(var(--span, 1) * (100% + 15px - var(--ext)) + (var(--span, 1) - 1) * var(--gx) - 15px); }
+        .chip-gap { display: block; height: 22px; margin-top: 3px; }
+        .chip .mark { font-weight: 800; margin-right: 3px; }
+        .chip.st-overdue { box-shadow: inset 0 1px 0 var(--portal-error), inset 0 -1px 0 var(--portal-error); }
+        .chip.st-overdue:not(.cont-r) { box-shadow: inset 0 1px 0 var(--portal-error), inset 0 -1px 0 var(--portal-error), inset -1px 0 0 var(--portal-error); }
+        .chip.st-overdue .mark { color: var(--portal-error); }
+        .chip.st-done { opacity: .6; }
+        .chip.st-waiting { background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(127,127,127,.14) 6px 12px); }
+        .portal-tool-main .cal-more, .cal-more {
+            margin-top: 3px; border: 0; background: none; padding: 2px 4px; font: inherit; font-size: 12px; font-weight: 700;
+            color: var(--portal-muted); cursor: pointer; text-align: left; width: auto; min-height: 0; box-shadow: none;
+            text-transform: none; letter-spacing: 0; align-self: flex-start;
+        }
+        .cal-more:hover { color: var(--portal-heading); text-decoration: underline; }
+        .cal-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 12px; color: var(--portal-muted); }
+        .cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
+        .cal-legend i { width: 12px; height: 12px; border-radius: 3px; background: var(--c); display: inline-block; }
+        .day-item {
+            display: grid; grid-template-columns: 4px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%;
+            text-align: left; padding: 10px 12px; margin-top: 8px; border: 1px solid var(--portal-border); border-radius: 10px;
+            background: var(--portal-bg); color: inherit; font: inherit; cursor: pointer;
+        }
+        .day-item:hover { border-color: var(--portal-border-strong); }
+        .day-item i { align-self: stretch; border-radius: 4px; background: var(--c); }
+        .day-item strong { display: block; color: var(--portal-heading); }
         .type-pill {
             display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px;
             background: var(--portal-topbar-bg); color: var(--portal-am);
         }
-        .chip.done { background: rgba(22, 163, 74, .18); }
-        .chip.partial { background: rgba(255, 204, 0, .35); }
-        .chip.range { box-shadow: inset 3px 0 0 var(--portal-topbar-bg); }
         .date-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .chain-box { margin-top: 14px; padding: 12px; border: 1px solid var(--portal-border); border-radius: 10px; background: var(--portal-bg); }
         .chain-box h4 { margin: 0 0 6px; font-size: 14px; color: var(--portal-heading); }
+        .chain-box summary { cursor: pointer; font-size: 14px; font-weight: 700; color: var(--portal-heading); }
+        .chain-box[open] summary { margin-bottom: 6px; }
         .chain-row { display: grid; grid-template-columns: minmax(0, 1.4fr) 92px 92px auto; gap: 8px; align-items: end; margin-top: 8px; }
         .chain-row label.field { margin-top: 0; }
         .chain-when { margin: 4px 0 0; grid-column: 1 / -1; }
         .wait-note { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: rgba(255, 204, 0, .28); color: var(--portal-heading); font-size: 13px; line-height: 1.4; }
-        .chip.locked { opacity: .72; }
         .board { display: grid; gap: 12px; }
-        .event-card {
-            border: 1px solid var(--portal-border); border-radius: 10px; background: var(--portal-surface);
-            padding: 14px; text-align: left; width: 100%; color: inherit;
+        .group-h {
+            display: flex; align-items: center; gap: 8px; margin: 18px 0 0; font-size: 13px; font-weight: 800;
+            letter-spacing: .4px; text-transform: uppercase; color: var(--portal-muted);
         }
+        .group-h:first-child { margin-top: 0; }
+        .group-h span { background: var(--portal-input-bg); border: 1px solid var(--portal-border); border-radius: 99px; padding: 0 8px; font-size: 12px; }
+        .event-card {
+            border: 1px solid var(--portal-border); border-left: 4px solid var(--c, var(--portal-border-strong));
+            border-radius: 10px; background: var(--portal-surface);
+            padding: 14px 16px; text-align: left; width: 100%; color: inherit; box-sizing: border-box;
+        }
+        .event-card.st-overdue { border-color: color-mix(in srgb, var(--portal-error) 55%, var(--portal-border)); border-left-color: var(--c, var(--portal-error)); }
+        .event-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .status-badge {
+            display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .3px; text-transform: uppercase;
+            padding: 3px 9px; border-radius: 99px; white-space: nowrap; border: 1px solid transparent;
+        }
+        .status-badge.st-overdue { color: var(--portal-error); border-color: var(--portal-error); }
+        .status-badge.st-active { color: #fff; background: #2f6db0; }
+        .status-badge.st-waiting { color: var(--portal-heading); background: rgba(255, 204, 0, .3); }
+        .status-badge.st-upcoming { color: var(--portal-heading); background: var(--portal-cy-light); }
+        .status-badge.st-done { color: var(--portal-success); border-color: var(--portal-success); }
+        .bar-row { display: flex; align-items: center; gap: 10px; }
+        .bar-row .bar { flex: 1; }
+        .next-step { margin-top: 2px; font-size: 13px; color: var(--portal-text); }
+        .next-step strong { color: var(--portal-heading); }
+        .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+        .link-btn { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; font-weight: 700; color: var(--portal-heading); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+        .empty-state { padding: 28px 16px; text-align: center; border: 1px dashed var(--portal-border-strong); border-radius: 10px; color: var(--portal-muted); font-size: 14px; }
         .event-open {
             background: none; border: 0; padding: 0; margin: 0; width: auto; text-align: left; cursor: pointer;
             color: var(--portal-heading); font: inherit; font-weight: 700; font-size: 16px;
@@ -88,10 +182,12 @@
         .bar { height: 8px; border-radius: 99px; background: var(--portal-input-bg); margin: 10px 0; overflow: hidden; }
         .bar span { display: block; height: 100%; background: #c9a227; }
         .bar.full span { background: var(--portal-success, #16803c); }
-        .step-line { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin-top: 8px; color: var(--portal-text); }
-        .step-line input { margin-top: 2px; }
-        .step-line.mine { background: rgba(255, 204, 0, .16); border-radius: 8px; padding: 6px; }
-        .step-line.other { padding: 6px; }
+        .steps-list { margin-top: 10px; border-top: 1px solid var(--portal-border); padding-top: 4px; }
+        .step-line { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; margin-top: 6px; color: var(--portal-text); border-radius: 8px; padding: 7px 8px; }
+        .step-line input { margin-top: 1px; width: 16px; height: 16px; flex: none; }
+        .step-line.mine:not(.done) { background: rgba(255, 204, 0, .14); cursor: pointer; }
+        .step-line.next:not(.done) { box-shadow: inset 0 0 0 1px rgba(255, 204, 0, .7); }
+        .step-line .step-n { flex: none; width: 18px; font-weight: 800; color: var(--portal-muted); }
         .step-line.done .step-title { color: var(--portal-muted); text-decoration: line-through; }
         .readonly-tag { display: block; color: var(--portal-muted); font-size: 12px; margin-top: 2px; }
         .role-pill {
@@ -153,14 +249,22 @@
         .check-step { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--portal-border); }
         .check-step p { margin: 4px 0; font-size: 13px; color: var(--portal-muted); }
         .check-step strong { color: var(--portal-heading); }
+        @media (max-width: 1100px) {
+            .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
         @media (max-width: 900px) {
-            .cal-day { min-height: 64px; padding: 4px; }
-            .chip { font-size: 10px; }
+            .cal-day { min-height: 72px; padding: 4px; }
+            .cal-grid { gap: 3px; --gx: 13px; --ext: 7px; }
+            .chip { font-size: 10px; padding: 2px 4px; }
+            .chip.cont-l { margin-left: -7px; padding-left: 7px; }
+            .chip.cont-r { margin-right: -7px; }
+            .chip-gap { height: 18px; }
+            .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .date-pair { grid-template-columns: 1fr; }
             .chain-row { grid-template-columns: 1fr; }
         }
     </style>
-<link rel="stylesheet" href="portal-obelisco.css"></head>
+<link rel="stylesheet" href="portal-obelisco.css?v=20261212-proc2"></head>
 <body class="portal-tool-body">
 <div class="page-shell portal-tool-body">
 <header id="portal-header"></header>
@@ -174,6 +278,7 @@
 </div>
 <div class="portal-tool-panel proc-wrap">
     <div id="cloudNote" class="proc-note"></div>
+    <div id="procKpis" class="kpis" aria-label="Resumen"></div>
     <nav class="processor-tabs" aria-label="Vistas">
         <button type="button" class="active" id="tabCal" data-view="calendario">Calendario</button>
         <button type="button" id="tabBoard" data-view="tablero">Tablero</button>
@@ -217,8 +322,21 @@
         subtypeId: '',
         configLevel: 'tipos',
         editingId: '',
-        chainRows: []
+        chainRows: [],
+        filter: { q: '', typeId: '', mine: false, status: '' },
+        toggled: {}
     };
+    var MAX_LANES = 3;
+    var SUB_COLORS = { traslado: '#2f6db0', acumulacion: '#0f9488', ingreso: '#c2410c', 'secundaria-aprende': '#7c3aed', 'listado-general': '#ca8a04' };
+    var PALETTE = ['#2f6db0', '#0f9488', '#c2410c', '#7c3aed', '#ca8a04', '#be185d', '#15803d', '#0369a1'];
+    var STATUS = {
+        overdue: { label: 'Vencido', group: 'Vencidos' },
+        active: { label: 'En curso', group: 'En curso' },
+        waiting: { label: 'En espera', group: 'En espera de la anterior' },
+        upcoming: { label: 'Próximo', group: 'Próximos' },
+        done: { label: 'Completo', group: 'Completos' }
+    };
+    var STATUS_ORDER = ['overdue', 'active', 'waiting', 'upcoming', 'done'];
 
     function concursoSteps(id, name) {
         if (id === 'traslado') {
@@ -603,6 +721,126 @@
         });
     }
 
+    function hashStr(s) {
+        var h = 0;
+        s = String(s || '');
+        for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+        return Math.abs(h);
+    }
+    function colorFor(ev) {
+        var key = (ev && (ev.subtypeId || ev.typeId)) || '';
+        return SUB_COLORS[key] || PALETTE[hashStr(key) % PALETTE.length];
+    }
+    function diffDays(a, b) {
+        var x = parseIso(a);
+        var y = parseIso(b);
+        if (!x || !y) return 0;
+        return Math.round((y.getTime() - x.getTime()) / 86400000);
+    }
+    function doneDay(at) {
+        var d = new Date(at);
+        return isNaN(d.getTime()) ? formatDay(String(at || '').slice(0, 10)) : formatDay(isoDate(d));
+    }
+    function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+    function statusOf(ev) {
+        var range = eventRange(ev);
+        var today = todayIso();
+        if (isComplete(ev)) return 'done';
+        if (range.end && range.end < today) return 'overdue';
+        if (isWaiting(ev)) return 'waiting';
+        if (range.start && range.start > today) return 'upcoming';
+        return 'active';
+    }
+    function whenText(ev) {
+        var range = eventRange(ev);
+        var today = todayIso();
+        var st = statusOf(ev);
+        if (st === 'done') return 'Completo';
+        if (st === 'overdue') {
+            var late = diffDays(range.end, today);
+            return 'Venció hace ' + plural(late, 'día', 'días');
+        }
+        if (range.start > today) {
+            var wait = diffDays(today, range.start);
+            return wait === 1 ? 'Empieza mañana' : 'Empieza en ' + plural(wait, 'día', 'días');
+        }
+        var left = diffDays(today, range.end);
+        if (left === 0) return 'Termina hoy';
+        return left === 1 ? 'Termina mañana' : 'Termina en ' + plural(left, 'día', 'días');
+    }
+    function myOpenSteps(ev) {
+        if (isWaiting(ev)) return 0;
+        return (ev.steps || []).filter(function (step) { return !step.done && canCheck(step); }).length;
+    }
+    function nextStep(ev) {
+        return (ev.steps || []).filter(function (step) { return !step.done; })[0] || null;
+    }
+    function matchesFilter(ev, useStatus) {
+        var f = state.filter;
+        if (f.typeId && ev.typeId !== f.typeId) return false;
+        if (f.mine && !myOpenSteps(ev)) return false;
+        if (useStatus && f.status && statusOf(ev) !== f.status) return false;
+        var q = String(f.q || '').trim().toLowerCase();
+        if (q) {
+            var hay = [ev.title, ev.typeName, ev.subtypeName].concat((ev.steps || []).map(function (s) { return s.assigneeName || ''; })).join(' ').toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+    }
+    function filterBarHtml(where) {
+        var f = state.filter;
+        var html = '<div class="filters">';
+        html += '<input type="search" id="fQ-' + where + '" data-filter="q" placeholder="Buscar procedimiento o persona" value="' + escapeHtml(f.q) + '" aria-label="Buscar">';
+        html += '<select data-filter="typeId" aria-label="Tipo"><option value="">Todos los tipos</option>';
+        (state.catalog.types || []).forEach(function (t) {
+            html += '<option value="' + escapeHtml(t.id) + '"' + (f.typeId === t.id ? ' selected' : '') + '>' + escapeHtml(t.name) + '</option>';
+        });
+        html += '</select>';
+        html += '<label class="toggle"><input type="checkbox" data-filter="mine"' + (f.mine ? ' checked' : '') + '> Solo con pasos para marcar</label>';
+        if (f.q || f.typeId || f.mine || f.status) html += '<button type="button" class="proc-plain link-btn" id="clearFilters">Limpiar filtros</button>';
+        html += '</div>';
+        return html;
+    }
+
+    function renderKpis() {
+        var root = document.getElementById('procKpis');
+        if (!root) return;
+        var counts = { overdue: 0, active: 0, waiting: 0, upcoming: 0, done: 0 };
+        var mine = 0;
+        state.events.forEach(function (ev) {
+            counts[statusOf(ev)] += 1;
+            mine += myOpenSteps(ev);
+        });
+        var items = [
+            ['active', counts.active, 'En curso'],
+            ['overdue', counts.overdue, 'Vencidos'],
+            ['waiting', counts.waiting, 'En espera'],
+            ['upcoming', counts.upcoming, 'Próximos'],
+            ['done', counts.done, 'Completos'],
+            ['mine', mine, mine === 1 ? 'Paso para marcar' : 'Pasos para marcar']
+        ];
+        root.innerHTML = items.map(function (it) {
+            return '<button type="button" class="proc-plain kpi k-' + it[0] + (it[1] ? ' has' : '') + '" data-kpi="' + it[0] + '" aria-label="' + it[1] + ' ' + it[2].toLowerCase() + ', ver en el tablero"><strong>' + it[1] + '</strong><span>' + it[2] + '</span></button>';
+        }).join('');
+    }
+
+    function assignLanes(list) {
+        var lanes = [];
+        var map = {};
+        list.slice().sort(function (a, b) {
+            var ra = eventRange(a);
+            var rb = eventRange(b);
+            return ra.start.localeCompare(rb.start) || rb.end.localeCompare(ra.end) || String(a.title).localeCompare(String(b.title));
+        }).forEach(function (ev) {
+            var range = eventRange(ev);
+            var lane = 0;
+            while (lane < lanes.length && lanes[lane] >= range.start) lane += 1;
+            lanes[lane] = range.end;
+            map[ev.id] = lane;
+        });
+        return map;
+    }
+
     function renderCalendar() {
         var root = document.getElementById('view-calendario');
         var y = state.cursor.getFullYear();
@@ -610,79 +848,224 @@
         var first = new Date(y, m, 1);
         var startPad = (first.getDay() + 6) % 7;
         var days = new Date(y, m + 1, 0).getDate();
+        var monthStart = isoDate(first);
+        var monthEnd = isoDate(new Date(y, m, days));
+        var today = todayIso();
+        var visible = state.events.filter(function (ev) {
+            var range = eventRange(ev);
+            return range.start && range.start <= monthEnd && range.end >= monthStart && matchesFilter(ev, false);
+        });
+        var lanes = assignLanes(visible);
         var html = '<div class="proc-toolbar"><h2>Calendario</h2>';
-        if (isAdmin()) html += '<button type="button" class="btn-proc" id="btnNew">Nuevo procedimiento</button>';
-        html += '</div><div class="cal-nav"><button type="button" class="btn-proc secondary" id="prevMonth">←</button><strong>' + MESES[m] + ' ' + y + '</strong><button type="button" class="btn-proc secondary" id="nextMonth">→</button></div>';
+        if (isAdmin()) html += '<button type="button" class="btn-proc" id="btnNew">+ Nuevo procedimiento</button>';
+        html += '</div>';
+        html += filterBarHtml('cal');
+        html += '<div class="cal-nav"><button type="button" class="btn-proc secondary" id="prevMonth" aria-label="Mes anterior">←</button>';
+        html += '<button type="button" class="btn-proc secondary" id="goToday">Hoy</button>';
+        html += '<strong>' + MESES[m] + ' ' + y + '</strong>';
+        html += '<button type="button" class="btn-proc secondary" id="nextMonth" aria-label="Mes siguiente">→</button></div>';
         html += '<div class="cal-grid">';
         DOW.forEach(function (d) { html += '<div class="cal-dow">' + d + '</div>'; });
-        for (var i = 0; i < startPad; i++) html += '<div class="cal-day out"></div>';
+        for (var i = 0; i < startPad; i++) html += '<div class="cal-day out" aria-hidden="true"></div>';
         for (var day = 1; day <= days; day++) {
             var date = new Date(y, m, day);
             var iso = isoDate(date);
-            var cls = 'cal-day' + (iso === todayIso() ? ' today' : '');
-            html += '<button type="button" class="' + cls + '" data-day="' + iso + '"><div class="n">' + day + '</div>';
-            eventsOn(iso).forEach(function (ev) {
-                var p = progress(ev);
-                var range = eventRange(ev);
-                var tone = p.total && p.done === p.total ? 'done' : (p.done ? 'partial' : '');
-                if (range.start !== range.end) tone += ' range';
-                if (isWaiting(ev)) tone += ' locked';
-                var label = ev.title || ev.subtypeName || 'Procedimiento';
-                var wait = isWaiting(ev) ? ' · en espera' : '';
-                html += '<span class="chip ' + tone + '" data-open="' + escapeHtml(ev.id) + '" title="' + escapeHtml(label + ' · ' + formatRange(ev) + wait) + '">' + escapeHtml(label) + ' · ' + p.done + '/' + p.total + '</span>';
+            var dow = (date.getDay() + 6) % 7;
+            var cls = 'cal-day' + (iso === today ? ' today' : '') + (dow >= 5 ? ' weekend' : '');
+            var onDay = visible.filter(function (ev) {
+                var r = eventRange(ev);
+                return iso >= r.start && iso <= r.end;
             });
-            html += '</button>';
+            var label = day + ' de ' + MESES[m] + (onDay.length ? ', ' + plural(onDay.length, 'procedimiento', 'procedimientos') : '');
+            html += '<div class="' + cls + '" data-day="' + iso + '" role="button" tabindex="0" aria-label="' + escapeHtml(label) + '">';
+            html += '<div class="cal-day-head"><span class="n">' + day + '</span></div>';
+            var top = -1;
+            var hidden = 0;
+            var byLane = {};
+            onDay.forEach(function (ev) {
+                var lane = lanes[ev.id];
+                if (lane >= MAX_LANES) { hidden += 1; return; }
+                byLane[lane] = ev;
+                if (lane > top) top = lane;
+            });
+            for (var l = 0; l <= top; l++) {
+                var ev = byLane[l];
+                if (!ev) { html += '<span class="chip-gap"></span>'; continue; }
+                var range = eventRange(ev);
+                var p = progress(ev);
+                var st = statusOf(ev);
+                var isStart = iso === range.start || dow === 0 || day === 1;
+                var isEnd = iso === range.end || dow === 6 || day === days;
+                var chipCls = 'chip st-' + st + (isStart ? ' has-label' : ' cont-l') + (isEnd ? '' : ' cont-r');
+                var segEnd = range.end;
+                var weekEnd = isoDate(new Date(y, m, Math.min(days, day + (6 - dow))));
+                if (weekEnd < segEnd) segEnd = weekEnd;
+                var span = diffDays(iso, segEnd) + 1;
+                var name = ev.title || ev.subtypeName || 'Procedimiento';
+                var tip = name + ' · ' + formatRange(ev) + ' · ' + p.done + '/' + p.total + ' pasos · ' + STATUS[st].label;
+                var text = '';
+                if (isStart) {
+                    var mark = st === 'done' ? '✓' : (st === 'overdue' ? '!' : '');
+                    text = '<span class="chip-label">' + (mark ? '<span class="mark">' + mark + '</span>' : '') + escapeHtml(name) + ' · ' + p.done + '/' + p.total + '</span>';
+                } else {
+                    text = '&nbsp;';
+                }
+                html += '<span class="' + chipCls + '" style="--c:' + colorFor(ev) + ';--span:' + span + '" data-open=""' + escapeHtml(ev.id) + '" title="' + escapeHtml(tip) + '">' + text + '</span>';
+            }
+            if (hidden) html += '<button type="button" class="proc-plain cal-more" data-day-list="' + iso + '">+' + hidden + ' más</button>';
+            html += '</div>';
         }
         html += '</div>';
+        var seen = {};
+        var legend = '';
+        visible.forEach(function (ev) {
+            var key = ev.subtypeId || ev.typeId;
+            if (seen[key]) return;
+            seen[key] = 1;
+            legend += '<span><i style="--c:' + colorFor(ev) + '"></i>' + escapeHtml(ev.subtypeName || ev.typeName) + '</span>';
+        });
+        html += '<div class="cal-legend">' + legend + '<span><strong>✓</strong> completo</span><span><strong style="color:var(--portal-error)">!</strong> vencido</span><span>rayado: en espera de la anterior</span></div>';
+        if (!visible.length) {
+            html += '<p class="meta" style="margin-top:10px">' + (state.events.length ? 'No hay procedimientos este mes con estos filtros.' : 'Todavía no hay procedimientos en el calendario.') + (isAdmin() ? ' Tocá un día para crear uno.' : '') + '</p>';
+        }
         root.innerHTML = html;
+    }
+
+    function cardHtml(ev) {
+        var p = progress(ev);
+        var pct = p.total ? Math.round(p.done * 100 / p.total) : 0;
+        var waiting = isWaiting(ev);
+        var st = statusOf(ev);
+        var expanded = state.toggled[ev.id] != null ? state.toggled[ev.id] : st !== 'done';
+        var next = nextStep(ev);
+        var html = '<article class="event-card st-' + st + '" style="--c:' + colorFor(ev) + '">';
+        html += '<div class="event-top"><div class="event-title"><h3><button type="button" class="proc-plain event-open" data-open="' + escapeHtml(ev.id) + '">' + escapeHtml(ev.title) + '</button></h3></div>';
+        html += '<span class="status-badge st-' + st + '">' + escapeHtml(STATUS[st].label) + '</span></div>';
+        html += '<div class="meta">' + escapeHtml(formatRange(ev)) + ' · ' + escapeHtml(ev.typeName) + ' · ' + escapeHtml(ev.subtypeName) + ' · <strong>' + escapeHtml(whenText(ev)) + '</strong></div>';
+        var prev = ev.followsId ? findEvent(ev.followsId) : null;
+        if (waiting && prev) html += '<div class="meta">En espera de ' + escapeHtml(prev.title) + '</div>';
+        else if (prev) html += '<div class="meta">Sigue a ' + escapeHtml(prev.title) + '</div>';
+        html += '<div class="bar-row"><div class="bar' + (p.total && p.done === p.total ? ' full' : '') + '"><span style="width:' + pct + '%"></span></div><span class="count">' + p.done + ' de ' + p.total + '</span></div>';
+        if (next) {
+            html += '<div class="next-step">Sigue: <strong>' + escapeHtml(next.title) + '</strong><span class="' + roleClass(next.role) + '">' + escapeHtml(roleLabel(next.role)) + '</span>' + (next.assigneeName ? ' · ' + escapeHtml(next.assigneeName) : '') + '</div>';
+        }
+        html += '<div class="card-foot"><button type="button" class="proc-plain link-btn" data-toggle="' + escapeHtml(ev.id) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '">' + (expanded ? 'Ocultar pasos' : 'Ver los ' + plural(p.total, 'paso', 'pasos')) + '</button>';
+        var mine = myOpenSteps(ev);
+        if (mine) html += '<span class="meta"><strong>' + plural(mine, 'paso', 'pasos') + ' para marcar</strong></span>';
+        html += '</div>';
+        if (expanded) {
+            html += '<div class="steps-list">';
+            (ev.steps || []).forEach(function (step, index) {
+                var can = canCheck(step);
+                var editable = can && !waiting;
+                var who = step.assigneeName ? ' · ' + step.assigneeName : '';
+                var cls = 'step-line' + (step.done ? ' done' : '') + (editable ? ' mine' : ' other') + (next && next.id === step.id ? ' next' : '');
+                html += '<label class="' + cls + '">';
+                html += '<input type="checkbox" data-board-check="' + escapeHtml(step.id) + '" data-event="' + escapeHtml(ev.id) + '"' + (step.done ? ' checked' : '') + (editable ? '' : ' disabled') + '>';
+                html += '<span class="step-n">' + (index + 1) + '.</span>';
+                html += '<span><span class="step-title">' + escapeHtml(step.title) + '</span><span class="' + roleClass(step.role) + '">' + escapeHtml(roleLabel(step.role)) + '</span>' + escapeHtml(who);
+                if (step.done) html += '<span class="readonly-tag">Hecho por ' + escapeHtml(step.doneByName || step.doneByEmail || 'el equipo') + (step.doneAt ? ' · ' + escapeHtml(doneDay(step.doneAt)) : '') + '</span>';
+                else if (!can) html += '<span class="readonly-tag">' + escapeHtml(stepLockText(step)) + '</span>';
+                else if (waiting) html += '<span class="readonly-tag">Se habilita cuando termine la anterior.</span>';
+                html += '</span></label>';
+            });
+            html += '</div>';
+        }
+        html += '</article>';
+        return html;
     }
 
     function renderBoard() {
         var root = document.getElementById('view-tablero');
-        var list = state.events.slice().sort(function (a, b) {
-            return eventRange(a).start.localeCompare(eventRange(b).start) || String(a.title).localeCompare(String(b.title));
-        });
-        var openMine = 0;
-        list.forEach(function (ev) {
-            (ev.steps || []).forEach(function (step) {
-                if (!step.done && canCheck(step) && !isWaiting(ev)) openMine += 1;
-            });
-        });
-        var html = '<div class="proc-toolbar"><h2>Tablero</h2><span class="meta">' + openMine + ' paso' + (openMine === 1 ? '' : 's') + ' para marcar</span></div>';
+        var base = state.events.filter(function (ev) { return matchesFilter(ev, false); });
+        var counts = {};
+        base.forEach(function (ev) { var st = statusOf(ev); counts[st] = (counts[st] || 0) + 1; });
+        var list = base.filter(function (ev) { return !state.filter.status || statusOf(ev) === state.filter.status; });
+        var html = '<div class="proc-toolbar"><h2>Tablero</h2>';
+        html += '<button type="button" class="btn-proc secondary" id="exportCsv"' + (list.length ? '' : ' disabled') + '>Descargar Excel (CSV)</button></div>';
         html += isAdmin()
-            ? '<p class="meta">Podés marcar cualquier paso. Con Ver el portal como, el tablero queda como lo ve ese equipo: marca lo suyo y el resto solo se ve.</p>'
-            : '<p class="meta">Marcá los pasos de tu equipo. Los de los demás se ven, pero no se pueden cambiar.</p>';
+            ? '<p class="meta" style="margin:0 0 10px">Podés marcar cualquier paso. Con Ver el portal como, el tablero queda como lo ve ese equipo.</p>'
+            : '<p class="meta" style="margin:0 0 10px">Marcá los pasos de tu equipo. Los de los demás se ven, pero no se pueden cambiar.</p>';
+        html += filterBarHtml('board');
+        html += '<div class="status-chips" role="group" aria-label="Estado">';
+        html += '<button type="button" data-fstatus="" class="proc-plain' + (state.filter.status ? '' : ' active') + '"' + '>Todos<span>' + base.length + '</span></button>';
+        STATUS_ORDER.forEach(function (key) {
+            html += '<button type="button" data-fstatus="' + key + '" class="proc-plain' + (state.filter.status === key ? ' active' : '') + '"' + '>' + STATUS[key].group.replace(' de la anterior', '') + '<span>' + (counts[key] || 0) + '</span></button>';
+        });
+        html += '</div>';
         if (!list.length) {
-            html += '<p class="meta">Todavía no hay procedimientos en el calendario.</p>';
+            html += '<div class="empty-state">' + (state.events.length ? 'No hay procedimientos con estos filtros.' : 'Todavía no hay procedimientos en el calendario.') + '</div>';
         }
         html += '<div class="board">';
-        list.forEach(function (ev) {
-            var p = progress(ev);
-            var pct = p.total ? Math.round(p.done * 100 / p.total) : 0;
-            var waiting = isWaiting(ev);
-            html += '<article class="event-card">';
-            html += '<div class="event-top"><h3><button type="button" class="event-open" data-open="' + escapeHtml(ev.id) + '">' + escapeHtml(ev.title) + '</button></h3><span class="count">' + p.done + ' de ' + p.total + '</span></div>';
-            html += '<div class="meta">' + escapeHtml(formatRange(ev)) + ' · ' + escapeHtml(ev.typeName) + ' · ' + escapeHtml(ev.subtypeName) + '</div>';
-            var prev = ev.followsId ? findEvent(ev.followsId) : null;
-            if (waiting && prev) html += '<div class="meta">En espera de ' + escapeHtml(prev.title) + '</div>';
-            else if (prev) html += '<div class="meta">Sigue a ' + escapeHtml(prev.title) + '</div>';
-            html += '<div class="bar' + (p.total && p.done === p.total ? ' full' : '') + '"><span style="width:' + pct + '%"></span></div>';
-            (ev.steps || []).forEach(function (step) {
-                var mine = canCheck(step);
-                var editable = mine && !waiting;
-                var who = step.assigneeName ? ' · ' + step.assigneeName : '';
-                var cls = 'step-line' + (step.done ? ' done' : '') + (mine ? ' mine' : ' other');
-                html += '<label class="' + cls + '">';
-                html += '<input type="checkbox" data-board-check="' + escapeHtml(step.id) + '" data-event="' + escapeHtml(ev.id) + '"' + (step.done ? ' checked' : '') + (editable ? '' : ' disabled') + '>';
-                html += '<span><span class="step-title">' + escapeHtml(step.title) + '</span><span class="' + roleClass(step.role) + '">' + escapeHtml(roleLabel(step.role)) + '</span>' + escapeHtml(who);
-                if (!mine) html += '<span class="readonly-tag">' + escapeHtml(stepLockText(step)) + '</span>';
-                else if (waiting) html += '<span class="readonly-tag">Se habilita cuando termine la anterior.</span>';
-                html += '</span></label>';
+        STATUS_ORDER.forEach(function (key) {
+            var group = list.filter(function (ev) { return statusOf(ev) === key; }).sort(function (a, b) {
+                var ra = eventRange(a);
+                var rb = eventRange(b);
+                if (key === 'done') return rb.end.localeCompare(ra.end);
+                return ra.end.localeCompare(rb.end) || ra.start.localeCompare(rb.start) || String(a.title).localeCompare(String(b.title));
             });
-            html += '</article>';
+            if (!group.length) return;
+            html += '<h3 class="group-h">' + escapeHtml(STATUS[key].group) + '<span>' + group.length + '</span></h3>';
+            group.forEach(function (ev) { html += cardHtml(ev); });
         });
         html += '</div>';
         root.innerHTML = html;
+    }
+
+    function exportCsv() {
+        var list = state.events.filter(function (ev) { return matchesFilter(ev, true); }).sort(function (a, b) {
+            return eventRange(a).start.localeCompare(eventRange(b).start);
+        });
+        var rows = [['Procedimiento', 'Tipo', 'Variante', 'Inicio', 'Fin', 'Estado', 'Paso', 'Orden', 'Equipo', 'Responsable', 'Hecho', 'Hecho por', 'Fecha']];
+        list.forEach(function (ev) {
+            var range = eventRange(ev);
+            var st = STATUS[statusOf(ev)].label;
+            (ev.steps || []).forEach(function (step, i) {
+                rows.push([ev.title, ev.typeName, ev.subtypeName, formatDay(range.start), formatDay(range.end), st, step.title, i + 1,
+                    roleLabel(step.role), step.assigneeName || 'Todo el equipo', step.done ? 'Sí' : 'No',
+                    step.done ? (step.doneByName || step.doneByEmail || '') : '', step.doneAt ? doneDay(step.doneAt) : '']);
+            });
+        });
+        var csv = rows.map(function (row) {
+            return row.map(function (cell) {
+                var s = String(cell == null ? '' : cell);
+                return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+            }).join(';');
+        }).join('\r\n');
+        var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'procedimientos-' + todayIso() + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    }
+
+    function fillDayModal(iso) {
+        var d = parseIso(iso);
+        var names = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+        document.getElementById('modalTitle').textContent = d ? names[d.getDay()].replace(/^./, function (c) { return c.toUpperCase(); }) + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()] : formatDay(iso);
+        document.getElementById('modalError').textContent = '';
+        var list = state.events.filter(function (ev) {
+            var r = eventRange(ev);
+            return iso >= r.start && iso <= r.end && matchesFilter(ev, false);
+        }).sort(function (a, b) { return String(a.title).localeCompare(String(b.title)); });
+        var html = '';
+        if (!list.length) html += '<p class="meta">No hay procedimientos este día.</p>';
+        list.forEach(function (ev) {
+            var p = progress(ev);
+            var st = statusOf(ev);
+            html += '<button type="button" class="proc-plain day-item" style="--c:' + colorFor(ev) + '" data-open="' + escapeHtml(ev.id) + '"><i></i>';
+            html += '<span><strong>' + escapeHtml(ev.title) + '</strong><span class="meta">' + escapeHtml(formatRange(ev)) + ' · ' + escapeHtml(ev.subtypeName) + ' · ' + p.done + ' de ' + p.total + ' pasos</span></span>';
+            html += '<span class="status-badge st-' + st + '">' + escapeHtml(STATUS[st].label) + '</span></button>';
+        });
+        document.getElementById('modalBody').innerHTML = html;
+        document.getElementById('modalActions').innerHTML = isAdmin() ? '<button type="button" class="btn-proc" data-new-on="' + escapeHtml(iso) + '">+ Nuevo procedimiento este día</button>' : '';
+    }
+    function openDayModal(iso) {
+        state.editingId = '';
+        fillDayModal(iso);
+        document.getElementById('modal').classList.add('visible');
     }
 
     function renderConfig() {
@@ -750,10 +1133,21 @@
 
     function render() {
         if (!state.catalog) state.catalog = defaultCatalog();
+        var active = document.activeElement;
+        var focusId = active && active.id && /^fQ-/.test(active.id) ? active.id : '';
+        var caret = focusId ? active.selectionStart : 0;
+        renderKpis();
         renderCalendar();
         renderBoard();
         renderConfig();
         showView(state.view);
+        if (focusId) {
+            var again = document.getElementById(focusId);
+            if (again) {
+                again.focus();
+                try { again.setSelectionRange(caret, caret); } catch (e) {}
+            }
+        }
     }
 
     function stepsFrom(sub) {
@@ -839,7 +1233,8 @@
     function chainLiveHtml(ev) {
         var prev = ev.followsId ? findEvent(ev.followsId) : null;
         var type = findType(ev.typeId);
-        var html = '<div class="chain-box"><h4>Encadenado</h4>';
+        var linked = !!prev || followersOf(ev).length > 0;
+        var html = '<details class="chain-box"' + (linked ? ' open' : '') + '><summary>Encadenado' + (linked ? '' : ' · relacionar con otro procedimiento') + '</summary>';
         if (prev) {
             html += '<p class="meta">Sigue a <strong>' + escapeHtml(prev.title) + '</strong>. Empieza esta cantidad de días después de que termine. Si esa fecha se atrasa, esta se corre sola.</p>';
             if (isAdmin()) {
@@ -881,7 +1276,7 @@
             html += '<button type="button" class="btn-proc secondary" id="addFollower">Agregar</button></div>';
             if (anchor && anchor.id !== ev.id) html += '<p class="meta">Se agrega después de ' + escapeHtml(anchor.title) + ', al final de la serie.</p>';
         }
-        html += '</div>';
+        html += '</details>';
         return html;
     }
 
@@ -928,9 +1323,9 @@
         if (!creating) {
             var p = progress(ev);
             var pct = p.total ? Math.round(p.done * 100 / p.total) : 0;
-            html += '<div class="proc-summary"><span class="type-pill">' + escapeHtml(ev.typeName) + '</span><span class="meta">' + escapeHtml(ev.subtypeName) + '</span><span class="count">' + p.done + ' de ' + p.total + ' pasos</span></div>';
+            var est = statusOf(ev);
+            html += '<div class="proc-summary"><span class="type-pill">' + escapeHtml(ev.typeName) + '</span><span class="meta">' + escapeHtml(ev.subtypeName) + '</span><span class="status-badge st-' + est + '">' + escapeHtml(STATUS[est].label) + '</span><span class="meta">' + escapeHtml(whenText(ev)) + '</span><span class="count" style="margin-left:auto">' + p.done + ' de ' + p.total + ' pasos</span></div>';
             html += '<div class="bar' + (p.total && p.done === p.total ? ' full' : '') + '"><span style="width:' + pct + '%"></span></div>';
-            html += chainLiveHtml(ev);
         }
         var waiting = !creating && isWaiting(ev);
         if (waiting) {
@@ -961,10 +1356,11 @@
             } else {
                 html += '<p>Responsable: ' + escapeHtml(step.assigneeName || ('equipo de ' + roleLabel(step.role))) + '</p>';
             }
-            if (step.done) html += '<p>Hecho por ' + escapeHtml(step.doneByName || step.doneByEmail || 'el equipo') + (step.doneAt ? ' · ' + escapeHtml(formatDay(String(step.doneAt).slice(0, 10))) : '') + '</p>';
+            if (step.done) html += '<p>Hecho por ' + escapeHtml(step.doneByName || step.doneByEmail || 'el equipo') + (step.doneAt ? ' · ' + escapeHtml(doneDay(step.doneAt)) : '') + '</p>';
             else if (!creating && !canCheck(step)) html += '<p>' + escapeHtml(stepLockText(step)) + '</p>';
             html += '</div></div>';
         });
+        if (!creating) html += chainLiveHtml(ev);
         body.innerHTML = html;
         actions.innerHTML = '';
         if (creating) {
@@ -1132,8 +1528,57 @@
             render();
             return;
         }
+        if (t.id === 'goToday') {
+            state.cursor = new Date();
+            render();
+            return;
+        }
         if (t.id === 'btnNew') {
             openModal(null, todayIso());
+            return;
+        }
+        var kpi = t.closest && t.closest('[data-kpi]');
+        if (kpi) {
+            var k = kpi.getAttribute('data-kpi');
+            if (k === 'mine') {
+                state.filter.mine = true;
+                state.filter.status = '';
+            } else {
+                state.filter.status = state.filter.status === k ? '' : k;
+            }
+            state.view = 'tablero';
+            render();
+            return;
+        }
+        var fs = t.closest && t.closest('[data-fstatus]');
+        if (fs) {
+            state.filter.status = fs.getAttribute('data-fstatus');
+            render();
+            return;
+        }
+        if (t.id === 'clearFilters') {
+            state.filter = { q: '', typeId: '', mine: false, status: '' };
+            render();
+            return;
+        }
+        if (t.getAttribute && t.getAttribute('data-toggle')) {
+            var tid = t.getAttribute('data-toggle');
+            var tev = findEvent(tid);
+            var now = state.toggled[tid] != null ? state.toggled[tid] : (tev && statusOf(tev) !== 'done');
+            state.toggled[tid] = !now;
+            renderBoard();
+            return;
+        }
+        if (t.id === 'exportCsv') {
+            exportCsv();
+            return;
+        }
+        if (t.getAttribute && t.getAttribute('data-new-on')) {
+            openModal(null, t.getAttribute('data-new-on'));
+            return;
+        }
+        if (t.getAttribute && t.getAttribute('data-day-list')) {
+            openDayModal(t.getAttribute('data-day-list'));
             return;
         }
         var opener = t.closest && t.closest('[data-open]');
@@ -1145,7 +1590,7 @@
         }
         var day = t.closest && t.closest('[data-day]');
         if (day) {
-            if (isAdmin()) openModal(null, day.getAttribute('data-day'));
+            openDay(day.getAttribute('data-day'));
             return;
         }
         if (t.getAttribute && t.getAttribute('data-view')) {
@@ -1405,7 +1850,37 @@
         var step = sub.steps.filter(function (item) { return item.id === editor.getAttribute('data-step'); })[0];
         if (step) step[t.getAttribute('data-field')] = t.value;
     }
+    function openDay(iso) {
+        var has = state.events.some(function (ev) {
+            var r = eventRange(ev);
+            return iso >= r.start && iso <= r.end && matchesFilter(ev, false);
+        });
+        if (has) openDayModal(iso);
+        else if (isAdmin()) openModal(null, iso);
+    }
+    function applyFilter(t) {
+        var key = t.getAttribute && t.getAttribute('data-filter');
+        if (!key) return false;
+        state.filter[key] = t.type === 'checkbox' ? !!t.checked : t.value;
+        render();
+        return true;
+    }
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && document.getElementById('modal').classList.contains('visible')) {
+            closeModal();
+            return;
+        }
+        var t = e.target;
+        if ((e.key === 'Enter' || e.key === ' ') && t.getAttribute && t.getAttribute('data-day') && t.classList.contains('cal-day')) {
+            e.preventDefault();
+            openDay(t.getAttribute('data-day'));
+        }
+    });
     document.body.addEventListener('input', function (e) {
+        if (e.target && e.target.getAttribute && e.target.getAttribute('data-filter') === 'q') {
+            applyFilter(e.target);
+            return;
+        }
         rememberStepField(e.target);
         if (e.target && (e.target.id === 'evStart' || e.target.id === 'evEnd' || (e.target.closest && e.target.closest('[data-chain-row]')))) {
             updateChainPreviews();
@@ -1413,6 +1888,10 @@
     });
     document.body.addEventListener('change', function (e) {
         var t = e.target;
+        if (t.getAttribute && t.getAttribute('data-filter') && t.getAttribute('data-filter') !== 'q') {
+            applyFilter(t);
+            return;
+        }
         if (t.getAttribute && t.getAttribute('data-field')) {
             rememberStepField(t);
             return;
@@ -1484,8 +1963,8 @@
     if (initial === 'tablero' || initial === 'config' || initial === 'calendario') state.view = initial;
     var stored = readLocal();
     state.catalog = (stored && stored.catalog && stored.catalog.types && stored.catalog.types.length) ? stored.catalog : defaultCatalog();
-    if (seedEmptyConcursoSteps()) writeLocal();
     state.events = (stored && stored.events) || [];
+    if (seedEmptyConcursoSteps()) writeLocal();
     setNote();
 
     PortalAuth.ready().then(function () {
