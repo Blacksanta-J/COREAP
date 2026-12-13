@@ -125,6 +125,13 @@
             background: var(--portal-bg); color: inherit; font: inherit; cursor: pointer;
         }
         .day-item:hover { border-color: var(--portal-border-strong); }
+        .day-row { display: flex; gap: 8px; align-items: stretch; margin-top: 8px; }
+        .day-row .day-item { margin-top: 0; flex: 1; min-width: 0; }
+        .day-edit {
+            flex: none; padding: 0 14px; border: 1px solid var(--portal-border); border-radius: 10px;
+            background: var(--portal-bg); color: var(--portal-heading); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+        }
+        .day-edit:hover { border-color: var(--portal-border-strong); }
         .day-item i { align-self: stretch; border-radius: 4px; background: var(--c); }
         .day-item strong { display: block; color: var(--portal-heading); }
         .type-pill {
@@ -915,7 +922,7 @@
                 } else {
                     text = '&nbsp;';
                 }
-                html += '<span class="' + chipCls + '" style="--c:' + colorFor(ev) + ';--span:' + span + '" data-open=""' + escapeHtml(ev.id) + '" title="' + escapeHtml(tip) + '">' + text + '</span>';
+                html += '<span class="' + chipCls + '" style="--c:' + colorFor(ev) + ';--span:' + span + '" data-open="' + escapeHtml(ev.id) + '" title="' + escapeHtml(tip) + '">' + text + '</span>';
             }
             if (hidden) html += '<button type="button" class="proc-plain cal-more" data-day-list="' + iso + '">+' + hidden + ' más</button>';
             html += '</div>';
@@ -1060,9 +1067,11 @@
         list.forEach(function (ev) {
             var p = progress(ev);
             var st = statusOf(ev);
-            html += '<button type="button" class="proc-plain day-item" style="--c:' + colorFor(ev) + '" data-open="' + escapeHtml(ev.id) + '"><i></i>';
+            html += '<div class="day-row"><button type="button" class="proc-plain day-item" style="--c:' + colorFor(ev) + '" data-open="' + escapeHtml(ev.id) + '"><i></i>';
             html += '<span><strong>' + escapeHtml(ev.title) + '</strong><span class="meta">' + escapeHtml(formatRange(ev)) + ' · ' + escapeHtml(ev.subtypeName) + ' · ' + p.done + ' de ' + p.total + ' pasos</span></span>';
             html += '<span class="status-badge st-' + st + '">' + escapeHtml(STATUS[st].label) + '</span></button>';
+            if (isAdmin()) html += '<button type="button" class="proc-plain day-edit" data-edit-open="' + escapeHtml(ev.id) + '" title="Editar pasos, tipo y variante">Editar</button>';
+            html += '</div>';
         });
         document.getElementById('modalBody').innerHTML = html;
         document.getElementById('modalActions').innerHTML = isAdmin() ? '<button type="button" class="btn-proc" data-new-on="' + escapeHtml(iso) + '">+ Nuevo procedimiento este día</button>' : '';
@@ -1813,6 +1822,17 @@
         }
         if (t.getAttribute && t.getAttribute('data-day-list')) {
             openDayModal(t.getAttribute('data-day-list'));
+            return;
+        }
+        var editOpener = t.closest && t.closest('[data-edit-open]');
+        if (editOpener) {
+            e.preventDefault();
+            var toEditCal = findEvent(editOpener.getAttribute('data-edit-open'));
+            if (toEditCal && isAdmin()) {
+                openModal(toEditCal);
+                startStepEdit(toEditCal);
+                refillStepEdit();
+            }
             return;
         }
         var opener = t.closest && t.closest('[data-open]');
