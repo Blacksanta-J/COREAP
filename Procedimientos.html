@@ -215,6 +215,11 @@
         .who span { font-size: 12px; font-weight: 700; color: var(--portal-muted); }
         .who select { width: auto; flex: 1; min-width: 0; margin: 0; }
         .config-panel { max-width: 640px; }
+        .edit-box { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--portal-am); border-radius: 10px; background: var(--portal-bg); }
+        .edit-box h4 { margin: 0 0 4px; font-size: 15px; color: var(--portal-heading); }
+        .edit-box .step-card { background: var(--portal-surface); }
+        .toggle-line { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--portal-heading); cursor: pointer; }
+        .toggle-line input { width: 16px; height: 16px; margin: 0; }
         .config-where { margin: 0 0 12px; font-size: 14px; color: var(--portal-text); line-height: 1.5; }
         .step-card { border: 1px solid var(--portal-border); border-radius: 10px; padding: 12px 14px; margin-top: 12px; background: var(--portal-surface); }
         .step-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1106,7 +1111,10 @@
             html += '<button type="button" class="btn-proc danger" id="delType">Borrar este tipo</button></div>';
         } else {
             html += '<p class="config-where">Estás cargando los pasos de <strong>' + escapeHtml(sub.name) + '</strong>, dentro de <strong>' + escapeHtml(type.name) + '</strong>.</p>';
-            html += '<p class="meta">Los procedimientos que ya están en el calendario no cambian.</p>';
+            var pending = state.events.filter(function (ev) {
+                return ev.typeId === type.id && ev.subtypeId === sub.id && !isComplete(ev) && guideDiff(ev.steps, sub.steps || []);
+            }).length;
+            html += '<p class="meta">Los procedimientos que ya están en el calendario no cambian solos. Para pasarles estos pasos, tocá Aplicar a los ya creados.</p>';
             (sub.steps || []).forEach(function (step, index) {
                 html += '<div class="step-card step-editor" data-step="' + escapeHtml(step.id) + '">';
                 html += '<div class="step-card-head"><h4>Paso ' + (index + 1) + '</h4><div class="row-actions" style="margin-top:0">';
@@ -1125,6 +1133,7 @@
             });
             if (!(sub.steps || []).length) html += '<p class="meta">Esta variante todavía no tiene pasos.</p>';
             html += '<div class="row-actions"><button type="button" class="btn-proc secondary" id="addStep">Agregar paso</button>';
+            html += '<button type="button" class="btn-proc secondary" id="applyGuide"' + (pending ? '' : ' disabled') + '>Aplicar a los ya creados' + (pending ? ' (' + pending + ')' : '') + '</button>';
             html += '<button type="button" class="btn-proc danger" id="delSub">Borrar esta variante</button></div>';
         }
         html += '</div>';
@@ -1280,6 +1289,223 @@
         return html;
     }
 
+    function mergeFromGuide(steps, guideSteps) {
+        var byId = {};
+        var used = {};
+        (steps || []).forEach(function (s) { byId[s.id] = s; });
+        var guideIds = {};
+        (guideSteps || []).forEach(function (g) { guideIds[g.id] = 1; });
+        var out = (guideSteps || []).map(function (g, i) {
+            var old = byId[g.id];
+            if (!old) {
+                var same = (steps || [])[i];
+                if (same && !guideIds[same.id] && !used[same.id] && same.role === g.role) old = same;
+            }
+            if (!old) return stepsFrom({ steps: [g] })[0];
+            used[old.id] = 1;
+            var copy = clone(old);
+            copy.id = g.id;
+            copy.title = g.title;
+            copy.detail = g.detail || '';
+            if (copy.role !== g.role) {
+                copy.role = g.role;
+                if (!copy.done) {
+                    copy.assigneeEmail = '';
+                    copy.assigneeName = '';
+                }
+            }
+            return copy;
+        });
+        (steps || []).forEach(function (s) {
+            if (!used[s.id] && s.done) out.push(clone(s));
+        });
+        return out;
+    }
+    function stepsForVariant(steps, guideSteps) {
+        var byId = {};
+        (steps || []).forEach(function (s) { byId[s.id] = s; });
+        return (guideSteps || []).map(function (g, i) {
+            var old = byId[g.id] || ((steps || [])[i] && steps[i].role === g.role ? steps[i] : null);
+            var fresh = stepsFrom({ steps: [g] })[0];
+            if (!old) return fresh;
+            ['assigneeEmail', 'assigneeName', 'done', 'doneAt', 'doneByEmail', 'doneByName'].forEach(function (k) { fresh[k] = old[k]; });
+            return fresh;
+        });
+    }
+    function guideDiff(steps, guideSteps) {
+        var before = JSON.stringify((steps || []).map(function (s) { return [s.id, s.title, s.detail || '', s.role]; }));
+        var after = JSON.stringify(mergeFromGuide(steps, guideSteps).map(function (s) { return [s.id, s.title, s.detail || '', s.role]; }));
+        return before !== after;
+    }
+    function allActiveUsers() {
+        var list = (window.PortalAuth && PortalAuth.getUsers) ? PortalAuth.getUsers() : [];
+        return list.filter(function (u) { return u.active !== false; }).sort(function (a, b) {
+            return personName(a).localeCompare(personName(b));
+        });
+    }
+    function startStepEdit(ev) {
+        state.stepEdit = {
+            id: ev.id,
+            typeId: ev.typeId,
+            subtypeId: ev.subtypeId,
+            steps: clone(ev.steps || [])
+        };
+    }
+    function stepEditorHtml(ev) {
+        var se = state.stepEdit;
+        var types = state.catalog.types || [];
+        var type = findType(se.typeId);
+        var sub = findSubtype(type, se.subtypeId);
+        var roles = (window.PortalAuth && PortalAuth.ROLE_ORDER) || ['apel', 'concursos', 'listados', 'legales'];
+        var html = '<div class="edit-box">';
+        html += '<h4>Editar pasos</h4>';
+        html += '<p class="meta">Los cambios se guardan cuando tocás Guardar. Solo cambian este procedimiento, no la guía.</p>';
+        html += '<div class="date-pair"><div><label class="field" for="seType">Tipo</label><select class="field" id="seType">';
+        if (!type) html += '<option value="">' + escapeHtml(ev.typeName || 'Sin tipo') + '</option>';
+        types.forEach(function (t) {
+            html += '<option value="' + escapeHtml(t.id) + '"' + (t.id === se.typeId ? ' selected' : '') + '>' + escapeHtml(t.name) + '</option>';
+        });
+        html += '</select></div><div><label class="field" for="seSub">Variante</label><select class="field" id="seSub">';
+        if (!sub) html += '<option value="">' + escapeHtml(type ? 'Elegí una variante' : (ev.subtypeName || 'Sin variante')) + '</option>';
+        ((type && type.subtypes) || []).forEach(function (s) {
+            html += '<option value="' + escapeHtml(s.id) + '"' + (s.id === se.subtypeId ? ' selected' : '') + '>' + escapeHtml(s.name) + '</option>';
+        });
+        html += '</select></div></div>';
+        if (sub) {
+            var differs = guideDiff(se.steps, sub.steps || []);
+            html += '<div class="row-actions"><button type="button" class="btn-proc secondary" id="seFromGuide"' + (differs ? '' : ' disabled') + '>Traer los pasos de la guía de ' + escapeHtml(sub.name) + '</button>';
+            html += '<span class="meta" style="align-self:center">' + (differs ? 'La guía tiene cambios que este procedimiento no tiene.' : 'Coincide con la guía.') + '</span></div>';
+        }
+        var users = allActiveUsers();
+        se.steps.forEach(function (step, i) {
+            var people = usersForRole(step.role);
+            html += '<div class="step-card" data-sidx="' + i + '">';
+            html += '<div class="step-card-head"><h4>Paso ' + (i + 1) + (step.done ? ' <span class="status-badge st-done">Hecho</span>' : '') + '</h4><div class="row-actions" style="margin-top:0">';
+            html += '<button type="button" class="btn-proc secondary" data-se-move="-1"' + (i === 0 ? ' disabled' : '') + ' aria-label="Subir paso ' + (i + 1) + '">↑</button>';
+            html += '<button type="button" class="btn-proc secondary" data-se-move="1"' + (i === se.steps.length - 1 ? ' disabled' : '') + ' aria-label="Bajar paso ' + (i + 1) + '">↓</button>';
+            html += '<button type="button" class="btn-proc danger" data-se-del="1">Quitar</button></div></div>';
+            html += '<label class="field">Qué hay que hacer</label><input class="field" data-sfield="title" value="' + escapeHtml(step.title) + '">';
+            html += '<label class="field">Cómo se hace</label><textarea class="field" data-sfield="detail">' + escapeHtml(step.detail || '') + '</textarea>';
+            html += '<div class="date-pair"><div><label class="field">Equipo</label><select class="field" data-sfield="role">';
+            var hasRole = false;
+            roles.forEach(function (role) {
+                if (role === step.role) hasRole = true;
+                html += '<option value="' + escapeHtml(role) + '"' + (step.role === role ? ' selected' : '') + '>' + escapeHtml(roleLabel(role)) + '</option>';
+            });
+            if (!hasRole && step.role) html += '<option value="' + escapeHtml(step.role) + '" selected>' + escapeHtml(roleLabel(step.role)) + '</option>';
+            html += '</select></div><div><label class="field">Quién</label><select class="field" data-sfield="assigneeEmail"><option value="">Todo el equipo</option>';
+            people.forEach(function (u) {
+                html += '<option value="' + escapeHtml(u.email) + '"' + (step.assigneeEmail === u.email ? ' selected' : '') + '>' + escapeHtml(personName(u)) + '</option>';
+            });
+            html += '</select></div></div>';
+            html += '<label class="toggle-line"><input type="checkbox" data-sfield="done"' + (step.done ? ' checked' : '') + '> Hecho</label>';
+            if (step.done) {
+                var doneIso = '';
+                var at = new Date(step.doneAt || '');
+                if (!isNaN(at.getTime())) doneIso = isoDate(at);
+                html += '<div class="date-pair"><div><label class="field">Lo marcó</label><select class="field" data-sfield="doneByEmail">';
+                var found = false;
+                users.forEach(function (u) {
+                    if (u.email === step.doneByEmail) found = true;
+                    html += '<option value="' + escapeHtml(u.email) + '"' + (u.email === step.doneByEmail ? ' selected' : '') + '>' + escapeHtml(personName(u)) + '</option>';
+                });
+                if (!found) html += '<option value="' + escapeHtml(step.doneByEmail || '') + '" selected>' + escapeHtml(step.doneByName || step.doneByEmail || 'Sin dato') + '</option>';
+                html += '</select></div><div><label class="field">Fecha</label><input class="field" type="date" data-sfield="doneDate" value="' + escapeHtml(doneIso) + '"></div></div>';
+            }
+            html += '</div>';
+        });
+        if (!se.steps.length) html += '<p class="meta">Este procedimiento no tiene pasos.</p>';
+        html += '<div class="row-actions"><button type="button" class="btn-proc secondary" id="seAddStep">+ Agregar paso</button></div>';
+        html += '</div>';
+        return html;
+    }
+    function stepEditField(t) {
+        var field = t.getAttribute && t.getAttribute('data-sfield');
+        if (!field || !state.stepEdit) return false;
+        var card = t.closest('[data-sidx]');
+        var step = card && state.stepEdit.steps[Number(card.getAttribute('data-sidx'))];
+        if (!step) return false;
+        if (field === 'done') {
+            step.done = !!t.checked;
+            if (step.done) {
+                step.doneAt = new Date().toISOString();
+                step.doneByEmail = (state.user && state.user.email) || '';
+                step.doneByName = personName(state.user);
+            } else {
+                step.doneAt = '';
+                step.doneByEmail = '';
+                step.doneByName = '';
+            }
+            return 'render';
+        }
+        if (field === 'doneDate') {
+            var d = parseIso(t.value);
+            if (d) {
+                d.setHours(12, 0, 0, 0);
+                step.doneAt = d.toISOString();
+            }
+            return true;
+        }
+        if (field === 'doneByEmail') {
+            step.doneByEmail = t.value;
+            var who = allActiveUsers().filter(function (u) { return u.email === t.value; })[0];
+            step.doneByName = who ? personName(who) : (step.doneByName || t.value);
+            return true;
+        }
+        if (field === 'assigneeEmail') {
+            step.assigneeEmail = t.value;
+            var person = usersForRole(step.role).filter(function (u) { return u.email === t.value; })[0];
+            step.assigneeName = person ? personName(person) : '';
+            return true;
+        }
+        if (field === 'role') {
+            step.role = t.value;
+            if (step.assigneeEmail && !usersForRole(step.role).some(function (u) { return u.email === step.assigneeEmail; })) {
+                step.assigneeEmail = '';
+                step.assigneeName = '';
+            }
+            return 'render';
+        }
+        step[field] = t.value;
+        return true;
+    }
+    function refillStepEdit() {
+        var ev = currentEvent();
+        if (!ev) return;
+        var keep = {
+            title: (document.getElementById('evTitle') || {}).value,
+            start: (document.getElementById('evStart') || {}).value,
+            end: (document.getElementById('evEnd') || {}).value
+        };
+        var body = document.getElementById('modalBody');
+        var scroll = body ? body.scrollTop : 0;
+        fillModal(ev);
+        if (keep.title != null && document.getElementById('evTitle')) document.getElementById('evTitle').value = keep.title;
+        if (keep.start && document.getElementById('evStart')) document.getElementById('evStart').value = keep.start;
+        if (keep.end && document.getElementById('evEnd')) document.getElementById('evEnd').value = keep.end;
+        if (body) body.scrollTop = scroll;
+    }
+    function applyGuideToEvents(type, sub) {
+        var targets = state.events.filter(function (ev) {
+            return ev.typeId === type.id && ev.subtypeId === sub.id && !isComplete(ev) && guideDiff(ev.steps, sub.steps || []);
+        });
+        if (!targets.length) {
+            window.alert('Los procedimientos de ' + sub.name + ' que están en curso ya tienen estos pasos.');
+            return;
+        }
+        var names = targets.slice(0, 6).map(function (ev) { return '· ' + ev.title; }).join('\n') + (targets.length > 6 ? '\n· y ' + (targets.length - 6) + ' más' : '');
+        if (!window.confirm('Se van a actualizar ' + plural(targets.length, 'procedimiento', 'procedimientos') + ' de ' + sub.name + ' que no están completos:\n\n' + names + '\n\nLos pasos ya marcados siguen marcados. Los completos no cambian. ¿Seguir?')) return;
+        targets.forEach(function (ev) {
+            ev.steps = mergeFromGuide(ev.steps, sub.steps || []);
+            ev.typeName = type.name;
+            ev.subtypeName = sub.name;
+        });
+        writeLocal();
+        render();
+        saveCatalog().catch(function () {});
+        pushEvents(targets);
+    }
+
     function fillModal(ev) {
         var body = document.getElementById('modalBody');
         var actions = document.getElementById('modalActions');
@@ -1332,8 +1558,12 @@
             var blocker = findEvent(ev.followsId);
             html += '<p class="wait-note">Estos pasos se habilitan cuando se completen todos los de <strong>' + escapeHtml(blocker ? blocker.title : 'el anterior') + '</strong>.</p>';
         }
-        if (!steps.length) {
-            html += '<p class="meta">Esta variante no tiene pasos. Cargalos en Configuración.</p>';
+        var editing = !creating && isAdmin() && state.stepEdit && state.stepEdit.id === ev.id;
+        if (editing) {
+            html += stepEditorHtml(ev);
+            steps = [];
+        } else if (!steps.length) {
+            html += '<p class="meta">' + (creating ? 'Esta variante no tiene pasos. Cargalos en Configuración.' : 'Este procedimiento no tiene pasos. Tocá Editar pasos para agregarlos.') + '</p>';
         }
         steps.forEach(function (step, index) {
             var people = usersForRole(step.role);
@@ -1360,13 +1590,15 @@
             else if (!creating && !canCheck(step)) html += '<p>' + escapeHtml(stepLockText(step)) + '</p>';
             html += '</div></div>';
         });
-        if (!creating) html += chainLiveHtml(ev);
+        if (!creating && !editing) html += chainLiveHtml(ev);
         body.innerHTML = html;
         actions.innerHTML = '';
         if (creating) {
             actions.innerHTML = '<button type="button" class="btn-proc" id="createEvent">Crear</button>';
         } else if (isAdmin()) {
-            actions.innerHTML = '<button type="button" class="btn-proc" id="saveEventMeta">Guardar</button><button type="button" class="btn-proc danger" id="removeEvent">Borrar</button>';
+            actions.innerHTML = editing
+                ? '<button type="button" class="btn-proc" id="saveEventMeta">Guardar</button><button type="button" class="btn-proc secondary" id="cancelStepEdit">Cancelar edición</button>'
+                : '<button type="button" class="btn-proc" id="saveEventMeta">Guardar</button><button type="button" class="btn-proc secondary" id="startStepEdit">Editar pasos, tipo y variante</button><button type="button" class="btn-proc danger" id="removeEvent">Borrar</button>';
         }
         var typeSel = document.getElementById('evType');
         if (typeSel) typeSel.addEventListener('change', function () {
@@ -1393,6 +1625,7 @@
 
     function openModal(ev, date) {
         state.editingId = ev ? ev.id : '';
+        state.stepEdit = null;
         if (!ev) state.chainRows = [];
         var opened = eventRange(ev || {});
         state.presetStart = date || opened.start || todayIso();
@@ -1406,6 +1639,7 @@
     }
     function closeModal() {
         state.editingId = '';
+        state.stepEdit = null;
         document.getElementById('modal').classList.remove('visible');
     }
 
@@ -1799,6 +2033,56 @@
             fillModal(findEvent(liveNow.id) || liveNow);
             return;
         }
+        if (t.id === 'startStepEdit') {
+            var toEdit = currentEvent();
+            if (!toEdit || !isAdmin()) return;
+            startStepEdit(toEdit);
+            refillStepEdit();
+            return;
+        }
+        if (t.id === 'cancelStepEdit') {
+            state.stepEdit = null;
+            refillStepEdit();
+            return;
+        }
+        if (t.id === 'seAddStep' && state.stepEdit) {
+            var lastRole = (state.stepEdit.steps[state.stepEdit.steps.length - 1] || {}).role || 'concursos';
+            state.stepEdit.steps.push(stepsFrom({ steps: [{ id: uid('paso'), title: '', detail: '', role: lastRole }] })[0]);
+            refillStepEdit();
+            var cards = document.querySelectorAll('#modalBody [data-sidx] [data-sfield="title"]');
+            if (cards.length) cards[cards.length - 1].focus();
+            return;
+        }
+        if (t.id === 'seFromGuide' && state.stepEdit) {
+            var gSub = findSubtype(findType(state.stepEdit.typeId), state.stepEdit.subtypeId);
+            if (!gSub) return;
+            state.stepEdit.steps = mergeFromGuide(state.stepEdit.steps, gSub.steps || []);
+            refillStepEdit();
+            return;
+        }
+        if (t.getAttribute && t.getAttribute('data-se-move') && state.stepEdit) {
+            var mi = Number(t.closest('[data-sidx]').getAttribute('data-sidx'));
+            var mj = mi + Number(t.getAttribute('data-se-move'));
+            var list = state.stepEdit.steps;
+            if (mj < 0 || mj >= list.length) return;
+            list.splice(mj, 0, list.splice(mi, 1)[0]);
+            refillStepEdit();
+            return;
+        }
+        if (t.getAttribute && t.getAttribute('data-se-del') && state.stepEdit) {
+            var di = Number(t.closest('[data-sidx]').getAttribute('data-sidx'));
+            var gone = state.stepEdit.steps[di];
+            if (gone && gone.done && !window.confirm('Este paso ya está marcado como hecho. ¿Quitarlo igual?')) return;
+            state.stepEdit.steps.splice(di, 1);
+            refillStepEdit();
+            return;
+        }
+        if (t.id === 'applyGuide') {
+            var gType = findType(state.typeId);
+            var gVariant = findSubtype(gType, state.subtypeId);
+            if (gType && gVariant) applyGuideToEvents(gType, gVariant);
+            return;
+        }
         if (t.id === 'createEvent') createFromModal();
         if (t.id === 'saveEventMeta') {
             var live = currentEvent();
@@ -1831,7 +2115,34 @@
                 live.startDate = range.start;
                 live.endDate = range.end;
             }
-            live.steps = readAssignees(live.steps || []);
+            if (state.stepEdit && state.stepEdit.id === live.id) {
+                var se = state.stepEdit;
+                var blank = se.steps.filter(function (step) { return !String(step.title || '').trim(); }).length;
+                if (!se.steps.length || blank) {
+                    document.getElementById('modalError').textContent = blank ? 'Cada paso necesita un texto en Qué hay que hacer.' : 'El procedimiento necesita al menos un paso.';
+                    return;
+                }
+                var seType = findType(se.typeId);
+                var seSub = findSubtype(seType, se.subtypeId);
+                if (seType && !seSub) {
+                    document.getElementById('modalError').textContent = 'Elegí una variante.';
+                    return;
+                }
+                live.steps = se.steps.map(function (step) {
+                    var copy = clone(step);
+                    copy.title = String(copy.title || '').trim();
+                    return copy;
+                });
+                if (seType) {
+                    live.typeId = seType.id;
+                    live.typeName = seType.name;
+                    live.subtypeId = seSub.id;
+                    live.subtypeName = seSub.name;
+                }
+                state.stepEdit = null;
+            } else {
+                live.steps = readAssignees(live.steps || []);
+            }
             saveEvent(live);
             closeModal();
         }
@@ -1881,6 +2192,11 @@
             applyFilter(e.target);
             return;
         }
+        var sf = e.target && e.target.getAttribute && e.target.getAttribute('data-sfield');
+        if (sf === 'title' || sf === 'detail') {
+            stepEditField(e.target);
+            return;
+        }
         rememberStepField(e.target);
         if (e.target && (e.target.id === 'evStart' || e.target.id === 'evEnd' || (e.target.closest && e.target.closest('[data-chain-row]')))) {
             updateChainPreviews();
@@ -1894,6 +2210,27 @@
         }
         if (t.getAttribute && t.getAttribute('data-field')) {
             rememberStepField(t);
+            return;
+        }
+        if (t.getAttribute && t.getAttribute('data-sfield')) {
+            if (stepEditField(t) === 'render') refillStepEdit();
+            return;
+        }
+        if ((t.id === 'seType' || t.id === 'seSub') && state.stepEdit) {
+            var se = state.stepEdit;
+            if (t.id === 'seType') {
+                se.typeId = t.value;
+                se.subtypeId = '';
+                refillStepEdit();
+                return;
+            }
+            se.subtypeId = t.value;
+            var picked = findSubtype(findType(se.typeId), se.subtypeId);
+            if (picked && (picked.steps || []).length && guideDiff(se.steps, picked.steps) &&
+                window.confirm('¿Reemplazar los pasos por los de ' + picked.name + '? Si un paso queda en la misma posición y es del mismo equipo, sigue marcado.')) {
+                se.steps = stepsForVariant(se.steps, picked.steps);
+            }
+            refillStepEdit();
             return;
         }
         if (t.id === 'evLinkPick' || t.id === 'evLinkDir') {
