@@ -54,7 +54,6 @@
     vacantes_provisorias: 'vacantes_provisorias',
     listados_disponibles: 'listados_disponibles',
     listados_secundaria_aprende: 'listados_secundaria_aprende',
-    procedimientos: 'procedimientos',
     admin_usuarios: 'admin_usuarios',
     admin_roles: 'admin_roles',
     admin_logs: 'admin_logs'
@@ -83,15 +82,14 @@
       MODULES.vacantes_provisorias,
       MODULES.listados_disponibles,
       MODULES.listados_secundaria_aprende,
-      MODULES.procedimientos,
       MODULES.admin_usuarios,
       MODULES.admin_roles,
       MODULES.admin_logs
     ],
-    apel: MANUALES.concat([MODULES.eleves_acto, MODULES.pof_apel, MODULES.impactar_memos, MODULES.procedimientos]),
-    concursos: MANUALES.concat([MODULES.eleves_concursos, MODULES.formato_horarios_idpof, MODULES.base_dotacion_cobertura, MODULES.vacantes_provisorias, MODULES.procedimientos]),
-    listados: MANUALES.concat([MODULES.control_pof, MODULES.impactar_memos, MODULES.formato_horarios_idpof, MODULES.base_dotacion_cobertura, MODULES.vacantes_provisorias, MODULES.listados_disponibles, MODULES.listados_secundaria_aprende, MODULES.procedimientos]),
-    legales: MANUALES.concat([MODULES.procedimientos]),
+    apel: MANUALES.concat([MODULES.eleves_acto, MODULES.pof_apel, MODULES.impactar_memos]),
+    concursos: MANUALES.concat([MODULES.eleves_concursos, MODULES.formato_horarios_idpof, MODULES.base_dotacion_cobertura, MODULES.vacantes_provisorias]),
+    listados: MANUALES.concat([MODULES.control_pof, MODULES.impactar_memos, MODULES.formato_horarios_idpof, MODULES.base_dotacion_cobertura, MODULES.vacantes_provisorias, MODULES.listados_disponibles, MODULES.listados_secundaria_aprende]),
+    legales: MANUALES.slice(),
     usuarios: MANUALES.slice()
   };
 
@@ -114,14 +112,13 @@
     vacantes_provisorias: 'Vacantes Provisorias',
     listados_disponibles: 'Listados de disponibles',
     listados_secundaria_aprende: 'Listados Secundaria Aprende',
-    procedimientos: 'Procedimientos',
     admin_usuarios: 'Usuarios',
     admin_roles: 'Permisos de roles',
     admin_logs: 'Log de procesos'
   };
   var MODULE_GROUPS = [
     { label: 'Portal', modules: [MODULES.acto_publico, MODULES.cronograma, MODULES.clasificacion, MODULES.estatuto] },
-    { label: 'Herramientas', modules: [MODULES.procedimientos, MODULES.eleves_acto, MODULES.eleves_concursos, MODULES.control_pof, MODULES.impactar_memos, MODULES.formato_horarios_idpof, MODULES.base_dotacion_cobertura, MODULES.pof_apel, MODULES.vacantes_provisorias, MODULES.listados_disponibles, MODULES.listados_secundaria_aprende] },
+    { label: 'Herramientas', modules: [MODULES.eleves_acto, MODULES.eleves_concursos, MODULES.control_pof, MODULES.impactar_memos, MODULES.formato_horarios_idpof, MODULES.base_dotacion_cobertura, MODULES.pof_apel, MODULES.vacantes_provisorias, MODULES.listados_disponibles, MODULES.listados_secundaria_aprende] },
     { label: 'Admin', modules: [MODULES.admin_usuarios, MODULES.admin_roles, MODULES.admin_logs] }
   ];
   var ROLE_ORDER = [ROLES.usuarios, ROLES.apel, ROLES.concursos, ROLES.listados, ROLES.legales, ROLES.admin];
